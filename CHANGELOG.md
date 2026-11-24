@@ -8,6 +8,56 @@ today; per-release notes live here instead. The long-form engineering records �
 measured, what was rejected, what is left to verify — are in [`docs/plans/`](docs/plans/),
 linked from each entry. A Chinese mirror is kept at [CHANGELOG-zh.md](CHANGELOG-zh.md).
 
+## [Unreleased]
+
+Two fixes since 0.12.0: the 0.2.2 model-selection regression that made `/model` and the footer
+dropdown name a route the session was not running on, and quiet mode reverting to the profile
+default whenever the editor reloaded a thread. `/status` is rebuilt on the telemetry readout the
+same work introduced. The READMEs also picked up the ACP 2.x surface and the `/quiet` command in
+their command list. Patch release under this repo's policy: tag and npm only, no GitHub release.
+
+### Fixed
+
+- **Model selection on the 0.2.2 line** — that line fixes each step's request route from the
+  agent's own durable selection (`agent.model.current()`), and the two-argument
+  `installModelSelection(ctx, selection)` this bridge was written against ignores its second
+  argument there, so `/model` and the editor dropdown updated bridge-side bookkeeping only. The
+  dispatch kept the create-time fallback or the last recorded request, and `/status` plus the
+  dropdown named a route the session did not run on. The selection now reaches the dispatch
+  through `agent.model.select()` on every switch, and once at record creation when nothing routes
+  the agent yet (guarded, so a resumed session's recorded choice is never clobbered); read-back
+  prefers `agent.model.current()`, so display and dispatch share one source of truth. An effort
+  the adapter defaulted on a logged request is omitted on read-back instead of being pinned.
+- **`/status` readout** — k/M token units with a usage bar and percentage, cumulative session
+  token consumption folded from committed `assistant/message` usage, the latest sample's
+  in/out/reasoning/cache breakdown, generation speed (tok/s), cache hit rate and tool timing.
+  Facts a session has not produced read as `—`, and a route with no declared window reports
+  `window unreported` instead of using the numerator as its own denominator.
+- **Quiet level survives a reload** — the level lived on the in-memory session record, so every
+  `session/load` re-created it from the profile default; reopening a thread the user had switched
+  to `quiet` replayed the thinking blocks and tool cards the level exists to hide. The level is
+  remembered per session id in a small map next to the profile (`DSH_ACP_PROFILE_DIR`), restored
+  when the record is built, and used by the history replay, so a reloaded thread comes back at
+  the level it was last read at. A thread that never chose a level still starts from the
+  profile/env default.
+- **Public-surface guard** — `scripts/api-surface-check.mjs` read `fallback.model` as a member of
+  the `agentDefaultModel` service (the alias tracker cannot see the `?.currentSelection?.()` call
+  boundary) and failed CI on `main`; the read uses optional chaining throughout, and the guard is
+  green again.
+
+### Tests
+
+- New `scripts/status-text-test.mjs` pins the readout's formatting (units, bar clamping, the
+  totals fold, unknown facts) and `scripts/quiet-memory-test.mjs` pins the per-session map
+  (restart survival, the 500-thread bound, corrupt and unreadable files, write failures).
+  `status-text-test.mjs` was referenced by no CI step, so it had never run on a pull request;
+  both are wired into the syntax check and the offline unit step now.
+- Replay measured on a stored thread with 403 tool calls and 268 thinking chunks: `full` replays
+  403 cards and 268 thought chunks, `quiet` replays 0 and 0. After a process restart with
+  `DSH_ACP_QUIET=full` and the thread's remembered level at `quiet`, the replay is still 0 and 0
+  while `configOptions.quiet` reports `quiet`; switching the thread back to `full` restores 403
+  cards.
+
 ## [0.12.0] - 2026-11-24
 
 The first release since 0.11.2 collects three changes: support for the dsh 0.2.2 line (and a

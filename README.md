@@ -29,7 +29,10 @@ over the ACP wire.
   is materialised just in time and always receives its close-out. Switch per session from
   the **Process display** dropdown or `/quiet full|quiet|summary`; an invalid value is
   rejected by name instead of silently falling back (`off` and `default` remain accepted
-  aliases for `full`). File edits still land, and approvals, elicitation forms, plan mode
+  aliases for `full`). The chosen level is remembered per thread (a small map next to the
+  profile, keyed by session id), so a thread the editor rebuilds through `session/load`
+  replays at the level it was last read at instead of falling back to the profile default.
+  File edits still land, and approvals, elicitation forms, plan mode
   and telemetry are unaffected. `quiet`/`summary` also hide terminal output and the
   `todo_write`/goal cards — their only visible surface in Zed — though that state stays in
   the session log and a replay with `full` restores the cards.
@@ -678,6 +681,8 @@ node scripts/cancel-cause-test.mjs    # cancel-cause contract: every agent.cance
 node scripts/replay-order-test.mjs     # replay/fallback chunk order: reasoning precedes its reply (no network)
 node scripts/quiet-test.mjs          # quiet policy: level parsing, suppression table, folded card (no network)
 node scripts/quiet-switch-test.mjs   # quiet switch surface: config option, /quiet, env default (no model calls)
+node scripts/quiet-memory-test.mjs   # quiet level memory: per-session persistence across a restart, bound, corrupt-file fallback (no network)
+node scripts/status-text-test.mjs    # /status readout: k/M units, usage bar, session totals, tok/s, cache hit, unknown facts as — (no network)
 node scripts/acp-quiet-demo.mjs      # real-wire three-level demo + HTML render (needs a model route)
 node scripts/acp-image-e2e.mjs        # image capability e2e (vision-model leg needs an API key)
 node scripts/acp-message-fallback-test.mjs  # live seam + assistant/message fallback: a seam fired and the reply arrived exactly once

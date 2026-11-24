@@ -7,6 +7,46 @@
 完整工程记录（测了什么、否决了什么、还剩什么要验）在 [`docs/plans/`](docs/plans/) 下，每条都链过去。
 英文原件见 [CHANGELOG.md](CHANGELOG.md)。
 
+## [Unreleased]
+
+0.12.0 之后的两个修复：0.2.2 线上的模型选择回归——`/model` 与底部下拉只更新了桥自己的记账，
+会话实际跑在另一条路由上；以及 quiet 档位在编辑器重载线程时退回 profile 默认值。
+`/status` 也在这次改成了新的遥测读数。两份 README 同时补上了 ACP 2.x 表面与 `/quiet` 命令。
+按仓库策略属于 patch 版本：只打 tag + 发 npm，不发 GitHub release。
+
+### 修复
+
+- **0.2.2 线上的模型选择**——该线从 agent 自己持久的选择（`agent.model.current()`）固定每一步
+  的请求路由，而本桥依赖的两参数 `installModelSelection(ctx, selection)` 在那条线上忽略第二个
+  参数，所以 `/model` 与编辑器下拉只改到了桥侧的记账。分发继续用创建时的兜底或上一次记录的
+  请求，`/status` 与下拉于是显示了一条会话并没有跑的路由。现在选择在每次切换时都经
+  `agent.model.select()` 进入分发，并在建记录时、尚无任何东西路由该 agent 的情况下补写一次
+  （带守卫，绝不覆盖已恢复会话记录的选择）；回读优先 `agent.model.current()`，显示与分发共用
+  同一个事实源。适配器在日志请求里补默认的 effort，回读时不再把它钉住。
+- **`/status` 读数**——k/M 单位加用量条与百分比；从已提交的 `assistant/message` usage 折叠出
+  会话累计 token；最近一次采样的 in/out/reasoning/cache 明细；生成速度（tok/s）、缓存命中率与
+  工具耗时。会话还没产生的事实读作 `—`；没有声明窗口的路由显示 `window unreported`，
+  不再拿分子当分母。
+- **quiet 档位跨重载保留**——档位原本只存在于内存里的会话记录，每次 `session/load` 都从 profile
+  默认值重建；重开一个已切到 `quiet` 的线程，思考块和工具卡又全被回放出来，正是这个档位要隐藏
+  的东西。现在档位按会话 id 记在 profile 旁边的一张小表里（`DSH_ACP_PROFILE_DIR`），建记录时
+  恢复、历史回放直接使用，所以重载的线程回到上次阅读时的档位。从未选过档位的线程仍从
+  profile/env 默认值起步。
+- **公共表面守卫**——`scripts/api-surface-check.mjs` 把 `fallback.model` 读成了
+  `agentDefaultModel` 服务的一个成员（别名追踪看不到 `?.currentSelection?.()` 的调用边界），
+  让 `main` 上的 CI 失败；这处读取统一改用可选链，守卫恢复绿色。
+
+### 测试
+
+- 新增 `scripts/status-text-test.mjs` 钉住读数的格式（单位、用量条夹取、累计折叠、未知事实），
+  以及 `scripts/quiet-memory-test.mjs` 钉住按会话的档位表（跨重启、500 条上界、损坏与不可读
+  文件、写入失败）。`status-text-test.mjs` 此前没有被任何 CI 步骤引用，从未在 PR 上跑过；
+  现在两者都接进了语法检查和离线单测步骤。
+- 在一条存有 403 次工具调用、268 个思考块的会话上实测回放：`full` 回放 403 张卡与 268 个
+  思考块，`quiet` 回放 0 与 0。进程重启后以 `DSH_ACP_QUIET=full` 启动、而线程记住的档位是
+  `quiet`，回放仍是 0 与 0，且 `configOptions.quiet` 报 `quiet`；把线程切回 `full` 后
+  403 张卡恢复。
+
 ## [0.12.0] - 2026-11-24
 
 0.11.2 之后的第一个版本把三件事放在一起发：支持 dsh 0.2.2 线（以及该线引入到本桥的一个回归）、

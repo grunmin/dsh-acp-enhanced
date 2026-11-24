@@ -23,7 +23,9 @@ ACP 线上。
   仍会显示卡片）、`summary`（每轮折成一张 `Worked · N tools` 卡，展开才是调用清单）。
   ACP 没有撤回原语，所以档位在**发送时刻**过滤；审批锚定的卡片会即时补发，并在结果时收尾。
   会话内可用 **Process display** 下拉或 `/quiet full|quiet|summary` 切换；非法值按名字拒绝，
-  不会静默回退（`off` 与 `default` 仍作为 `full` 的别名接受）。编辑仍会落盘，审批、
+  不会静默回退（`off` 与 `default` 仍作为 `full` 的别名接受）。选定的档位按会话记住（profile
+  旁边一张以会话 id 为键的小表），所以编辑器通过 `session/load` 重建线程时，会按上次阅读时的
+  档位回放，而不是退回 profile 默认值。编辑仍会落盘，审批、
   elicitation 表单、plan 模式与遥测都不受影响。`quiet`/`summary` 还会隐藏终端输出和
   `todo_write`/goal 工具卡——它们在 Zed 里唯一的可见面——但状态仍在会话日志里，切回
   `full` 回放即可恢复卡片。
@@ -599,6 +601,8 @@ node scripts/cancel-cause-test.mjs    # 取消原因契约：每处 agent.cancel
 node scripts/replay-order-test.mjs    # 重放/回退的分块顺序：思考块先于它产出的回复（无网络）
 node scripts/quiet-test.mjs          # quiet 策略：档位解析、抑制表、折叠卡（无网络）
 node scripts/quiet-switch-test.mjs   # quiet 切换面：配置项、/quiet、env 默认值（不调模型）
+node scripts/quiet-memory-test.mjs   # quiet 档位记忆：按会话持久化、跨重启、容量上界、文件损坏回退（无网络）
+node scripts/status-text-test.mjs    # /status 读数：k/M 单位、用量条、会话累计、tok/s、缓存命中、未知事实显示 —（无网络）
 node scripts/acp-quiet-demo.mjs      # 真实 wire 的三档演示 + HTML 渲染（需要可路由模型）
 node scripts/acp-image-e2e.mjs        # 图片能力端到端（vision 模型段需 API key）
 node scripts/acp-message-fallback-test.mjs  # 实时 seam + assistant/message 回退：seam 确实触发且回复恰好到达一次
