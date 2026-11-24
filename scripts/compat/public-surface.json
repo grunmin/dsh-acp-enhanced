@@ -19,7 +19,10 @@
     "  - the denylist below, as raw strings",
     "`sessionMethods` records the declared session-log accessors for review; it is",
     "not scanned mechanically — the `session.events` denylist entry is what catches",
-    "a regression in how the log is read.",
+    "a regression in how the log is read. `agentMembers` likewise records the",
+    "Agent-handle members reached through `agents.create`/`resume` returns (the",
+    "alias scan follows service members, not handle graphs), each cited against",
+    "the published `@deepseek-ai/dsh-agent` type surface.",
     "",
     "Audited on 2026-09-30 against the 0.2.0 line (dsh-v0.2.0-rc.2): the two",
     "catalogs gained ctx.otel and ctx.productAnalytics and lost nothing — 0 service",
@@ -113,6 +116,10 @@
     "@deepseek-ai/schemastery": ["default"]
   },
   "sessionMethods": ["snapshotEvents", "ownEvents", "eventAt", "deriveMessages"],
+  "agentMembers": {
+    "declaredIn": "@deepseek-ai/dsh-agent/lib/types/runtime-types.d.ts — `declare module './types.ts' { interface Agent { … readonly model: Model } }` plus the same file's `Model` interface (`current()` / `select(selection)`). Present from the 0.2.2 line, where the step's request route is fixed from `agent.model.current()` (dsh-agent-loop/lib/index.js step preparation, which rejects any `agent/request` config that differs); on the 0.1.x–0.2.1 lines the Agent has no `model` member and the bridge's selection reaches the request through `installModelSelection`'s `agent/request` hook instead. The bridge probes the member, so one code path serves both shapes.",
+    "members": ["model.current", "model.select"]
+  },
   "denylist": [
     "assistant/chunk",
     "persistence.load",
