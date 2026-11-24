@@ -110,8 +110,9 @@ over the ACP wire.
 - **Slash commands**: typing `/` reveals the command list (`available_commands_update`):
   `/status` shows the route and telemetry, `/model` lists or switches the model, `/preset`
   lists or switches the agent preset (listings render as monospace code blocks — readable
-  at a glance), everything else (`/compact` `/goal` `/permission` `/plan`…) runs straight
-  through the harness command registry — all executed **without a model turn**. Every
+  at a glance), `/quiet` switches the process display level (see *Output & telemetry*),
+  and everything else (`/compact` `/goal` `/permission` `/plan`…) runs straight through the
+  harness command registry — all executed **without a model turn**. Every
   user-invocable skill is advertised as a command too, so `/ask-matt`, `/code-review`,
   `/tdd`, … reach the bridge instead of being rejected by the editor, and the skill's
   instructions are injected into the message (the `@deepseek-ai/dsh-tool-skill` style of
@@ -449,6 +450,30 @@ left to the installer: `scripts/preset-gate-test.mjs` evaluates every anchored g
 declared line, and the CI matrix boots each line. That is also why this bridge declares a peer
 only for the packages it actually links against, and lets the ≤ 0.1.6 roster row resolve from the
 CLI's own installation instead.
+
+### ACP protocol
+
+The bridge speaks **ACP v1** through `@agentclientprotocol/sdk` 2.9.1 (schema v1.34.0). The
+SDK's 2.x line rewrote the server API — `AgentSideConnection` and the `Agent` interface are gone,
+handlers are registered with `agent().onRequest(…).onNotification(…)`, and the connection is
+opened with `connect(stream)` — and left the wire protocol at v1, so a client that worked with
+0.11.x keeps working without changes.
+
+Three behaviours a client can observe come from that schema:
+
+- **A substituted preset is announced.** When `session/new` composes a blank session under a
+  preset other than the configured one (the configured one is no longer in the roster), a client
+  that advertises `session.notices` receives one `notice` session update — severity `warning`,
+  both preset names, and the `@deepseek-ai/dsh-agent-preset` fix — after the response that
+  carries the session id. Clients without that capability see only the stderr line.
+- **A stale session id answers `-32002`.** A request naming a session this bridge does not hold
+  returns ACP's session-not-found code with `data.sessionId`, so the client can drop the thread
+  instead of retrying a request that cannot succeed.
+- **Elicitation uses the stable request.** Question forms (`ask_user_question`) ride
+  `elicitation/create`; the `unstable_`-prefixed variant is no longer sent.
+
+`configOptions` on `session/new|load|resume` still come from the SDK's `/unstable` entrypoint:
+upstream keeps those fields out of the stable v1 surface.
 
 ### Support policy
 

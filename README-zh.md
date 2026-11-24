@@ -91,8 +91,9 @@ ACP 线上。
 
 - **Slash 命令**：输入 `/` 即可见命令列表（`available_commands_update`）：`/status`
   查看路由与遥测、`/model` 列出或切换模型、`/preset` 列出或切换 agent 预设
-  （列表以等宽代码块排版，一眼全见），其余（`/compact` `/goal` `/permission`
-  `/plan`…）直通 harness 命令注册表，全部**不经过模型 turn** 即时执行。所有
+  （列表以等宽代码块排版，一眼全见）、`/quiet` 切换过程显示级别（见「输出与遥测」），
+  其余（`/compact` `/goal` `/permission` `/plan`…）直通 harness 命令注册表，全部
+  **不经过模型 turn** 即时执行。所有
   userInvocable 技能也会作为命令广播，`/ask-matt`、`/code-review`、`/tdd` 等能被
   编辑器放行到达桥，技能正文按 dsh-tool-skill 的用户调用方式注入消息。斜杠命令
   旁粘贴的图片会作为命令附件随行（例如 `/goal` 目标的参考截图），与 Web 端
@@ -390,6 +391,27 @@ bundle 声明的 `@deepseek-ai/dsh*` peer 与正在运行的 CLI 版本逐一核
 安装器：`scripts/preset-gate-test.mjs` 会把每个带锚点的门对每条已声明线求值，CI 矩阵逐线真实
 启动。本桥只为真正链接的包声明 peer，≤ 0.1.6 的名册行则交给 CLI 自己的安装去解析——安装期那道
 `incompatible-version` 门禁针对的是**声明了 peer 的包**，上面实测的行名解析不在此列。
+
+### ACP 协议
+
+本桥讲 **ACP v1**，实现走 `@agentclientprotocol/sdk` 2.9.1（schema v1.34.0）。该 SDK 的 2.x
+重写了服务端 API——`AgentSideConnection` 与 `Agent` 接口已删除，handler 改为
+`agent().onRequest(…).onNotification(…)` 注册，连接用 `connect(stream)` 打开——线协议仍停在
+v1，所以 0.11.x 上能用的客户端不需要改动。
+
+那个 schema 带来三处客户端可见的行为：
+
+- **被替换的 preset 会被告知。** 当 `session/new` 在另一个 preset 下组装空会话（配置的那个已不在
+  名册里），声明了 `session.notices` 的客户端会收到一条 `notice` 会话更新——严重度 `warning`、
+  两个 preset 名字、以及 `@deepseek-ai/dsh-agent-preset` 的修法——排在携带会话 id 的响应之后。
+  没有这个能力的客户端只看到 stderr 那行。
+- **过期会话 id 回 `-32002`。** 引用本桥不再持有的会话时，返回 ACP 自己的会话不存在错误并带
+  `data.sessionId`，客户端可以据此丢弃线程，不必重试一个注定失败的请求。
+- **elicitation 走稳定请求。** 问答表单（`ask_user_question`）走 `elicitation/create`，不再发送
+  带 `unstable_` 前缀的那个变体。
+
+`session/new|load|resume` 上的 `configOptions` 仍从 SDK 的 `/unstable` 入口导入：上游尚未把
+这些字段提升到稳定 v1 面。
 
 ### 支持策略
 

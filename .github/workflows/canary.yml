@@ -12,7 +12,7 @@ name: canary (next dsh line)
 # no range change. Prereleases of 0.2.3 need `includePrerelease: true`, which is
 # exactly how the host's peer gate resolves (`dsh-app-boot`), so the bridge
 # mounts on the alpha and this job is once again a real early warning for a line
-# nothing else boots. Measured on 0.2.3-alpha.2 against the 0.15.0 tree: the
+# nothing else boots. Measured on 0.2.3-alpha.2 against the 0.12.0 tree: the
 # keyless smoke (36 checks), `acp-client-tools`, `acp-resume-test`,
 # `acp-mcp-test`, `acp-message-fallback-test`, a scratch-closure import of
 # `lib/index.js` against cordis 4.2.0-alpha.1, and `dsh plugin add` all pass.
