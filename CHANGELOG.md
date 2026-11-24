@@ -8,6 +8,36 @@ today; per-release notes live here instead. The long-form engineering records �
 measured, what was rejected, what is left to verify — are in [`docs/plans/`](docs/plans/),
 linked from each entry. A Chinese mirror is kept at [CHANGELOG-zh.md](CHANGELOG-zh.md).
 
+## [Unreleased]
+
+The 0.1.6 line crashed on any turn that called a tool: the bridge installed its own copy of
+`installModelSelection`, whose 0.2.2 listeners read a `modelSelection` field the 0.1.6 loop never
+sends, so the second step of such a turn died with `Cannot read properties of undefined (reading
+'provider')`. The helper is now resolved from the running CLI's own tree. Patch release under this
+repo's policy: tag and npm only, no GitHub release.
+
+### Fixed
+
+- **0.1.6 turns that call a tool** — `installModelSelection` is not a pure value helper: it installs
+  loop listeners whose payload shape the host defines. This package's copy (0.2.2-rc.5) registers an
+  `agent/pre-step` listener reading `modelSelection`, which the 0.1.6 loop does not pass, so the
+  listener threw on the second step and took the turn down. The bridge now resolves the helper from
+  the host tree (`createRequire(profileContext.installAnchor)('@deepseek-ai/dsh-agent')`) and falls
+  back to its bundled copy only when the anchor is missing or unresolvable, keeping every line on
+  the implementation it ships. `profileContext` joins the public-surface allowlist with its upstream
+  citations; the preset gates already read the same anchor.
+
+### Tests
+
+- New `docs/plans/2026-11-25-host-line-helper-binding.md` records the diagnosis and the offline
+  reproduction: a local OpenAI-compatible mock returns a tool call on the first request and text on
+  the second, so a scratch home running dsh 0.1.6-alpha.2 reproduces the crash without an API key.
+  With the fix that round trip ends `end_turn`, and `set_config_option('model', …)` is observed on
+  the mock's wire log — the 0.1.6 route coupling works again, which skipping the helper would have
+  lost.
+- Re-verified on the 0.2.1 host: round trip and model switch both `end_turn`, plus the keyless
+  smoke and the offline suite.
+
 ## [0.12.1] - 2026-11-25
 
 Two fixes since 0.12.0: the 0.2.2 model-selection regression that made `/model` and the footer

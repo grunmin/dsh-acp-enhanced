@@ -7,6 +7,31 @@
 完整工程记录（测了什么、否决了什么、还剩什么要验）在 [`docs/plans/`](docs/plans/) 下，每条都链过去。
 英文原件见 [CHANGELOG.md](CHANGELOG.md)。
 
+## [未发布]
+
+0.1.6 线上任何调用工具的回合都会崩：桥安装的是自己 node_modules 里的
+`installModelSelection`，它的 0.2.2 监听器读取 `modelSelection` 字段，而 0.1.6 的循环从不发送它，
+于是这类回合的第二步以 `Cannot read properties of undefined (reading 'provider')` 结束。现在这个
+helper 从正在运行的 CLI 自己的树里解析。按仓库策略属于 patch 版本：只打 tag + 发 npm，不发
+GitHub release。
+
+### 修复
+
+- **0.1.6 上调用工具的回合**——`installModelSelection` 不是纯值 helper：它安装的循环监听器，payload
+  形状由宿主定义。本包自带的那份（0.2.2-rc.5）注册的 `agent/pre-step` 监听器读取
+  `modelSelection`，0.1.6 的循环不传这个字段，监听器在第二步抛错并带走整个回合。桥现在从宿主树
+  解析该 helper（`createRequire(profileContext.installAnchor)('@deepseek-ai/dsh-agent')`），只有
+  anchor 缺失或解析失败时才回退到自带副本，让每条线都用它自己交付的实现。`profileContext` 连同
+  上游出处加入公共表面白名单；preset 门控本来就读同一个 anchor。
+
+### 测试
+
+- 新增 `docs/plans/2026-11-25-host-line-helper-binding.md` 记录诊断与离线复现：本地
+  OpenAI 兼容 mock 第一次请求回工具调用、第二次回文本，于是用 0.1.6-alpha.2 的临时 home 就能在
+  没有 API key 的情况下复现崩溃。修复后该往返以 `end_turn` 结束，且 mock 的 wire 日志能看到
+  `set_config_option('model', …)`——0.1.6 的路由耦合恢复了，而「跳过这个 helper」的修法会丢掉它。
+- 在 0.2.1 宿主上复验：往返与切模型都 `end_turn`，另外 keyless smoke 与离线套件全过。
+
 ## [0.12.1] - 2026-11-25
 
 0.12.0 之后的两个修复：0.2.2 线上的模型选择回归——`/model` 与底部下拉只更新了桥自己的记账，
