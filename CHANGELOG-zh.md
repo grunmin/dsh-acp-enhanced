@@ -7,7 +7,7 @@
 完整工程记录（测了什么、否决了什么、还剩什么要验）在 [`docs/plans/`](docs/plans/) 下，每条都链过去。
 英文原件见 [CHANGELOG.md](CHANGELOG.md)。
 
-## [未发布]
+## [0.12.2] - 2026-11-25
 
 0.1.6 线上任何调用工具的回合都会崩：桥安装的是自己 node_modules 里的
 `installModelSelection`，它的 0.2.2 监听器读取 `modelSelection` 字段，而 0.1.6 的循环从不发送它，

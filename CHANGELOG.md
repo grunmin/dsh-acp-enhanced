@@ -8,7 +8,7 @@ today; per-release notes live here instead. The long-form engineering records â€
 measured, what was rejected, what is left to verify â€” are in [`docs/plans/`](docs/plans/),
 linked from each entry. A Chinese mirror is kept at [CHANGELOG-zh.md](CHANGELOG-zh.md).
 
-## [Unreleased]
+## [0.12.2] - 2026-11-25
 
 The 0.1.6 line crashed on any turn that called a tool: the bridge installed its own copy of
 `installModelSelection`, whose 0.2.2 listeners read a `modelSelection` field the 0.1.6 loop never

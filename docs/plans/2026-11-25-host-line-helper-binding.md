@@ -1,6 +1,6 @@
 # Host-line binding for `installModelSelection`
 
-Status: implemented after 0.12.1 shipped (npm `0.12.1` carries the crash; 0.12.2 carries the fix).
+Status: released as 0.12.2 (npm `0.12.1` carries the crash).
 
 ## 1. Symptom
 
