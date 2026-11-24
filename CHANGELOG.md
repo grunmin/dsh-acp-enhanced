@@ -8,7 +8,7 @@ today; per-release notes live here instead. The long-form engineering records â€
 measured, what was rejected, what is left to verify â€” are in [`docs/plans/`](docs/plans/),
 linked from each entry. A Chinese mirror is kept at [CHANGELOG-zh.md](CHANGELOG-zh.md).
 
-## [Unreleased]
+## [0.12.1] - 2026-11-25
 
 Two fixes since 0.12.0: the 0.2.2 model-selection regression that made `/model` and the footer
 dropdown name a route the session was not running on, and quiet mode reverting to the profile

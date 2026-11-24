@@ -1,6 +1,8 @@
 # Quiet mode: fold the process without retracting the wire
 
 Status: implemented on `feat/quiet-mode` (base `main` 0.11.2). No harness or client change.
+0.12.1 adds the per-session persistence that 0.12.0 left out (§4, §7): the level used to reset to
+the profile default on every reload, so a thread switched to `quiet` came back at `full`.
 
 ## 1. The constraint that shaped the design
 
@@ -73,7 +75,14 @@ session log, and a `full` replay brings the cards back. `summary` keeps a one-li
   approval path, aggregate reset/close.
 - thought gates in `handleChunk` (`block-end`), `flushPendingDeltas`, `emitRetrySeamIfStreamed`,
   `emitMessageFallback`.
-- `replayHistory` — quiet threads replay conversation only; `full` keeps the full replay.
+- `replayHistory` — quiet threads replay conversation only; `full` keeps the full replay. This is
+  the one surface where a later level change is still visible, which makes the persisted level
+  load-bearing: the replay reads `record.quiet`, and `record.quiet` used to start from the profile
+  default on every load.
+- `lib/quiet-memory.js` + `applyQuiet`/`makeRecord` — the per-session level map (`sessionId →
+  level`, one JSON object next to the profile, bounded at 500 threads). `applyQuiet` records the
+  switch, `makeRecord` starts a record from the remembered level and falls back to
+  `configuredQuiet` only for a thread that never chose one.
 - `approval/request` — at non-`full` levels, emit the full card and send the same fields as the
   prompt's `toolCall`, then let the result close it.
 - `attachClientTerminal` — quiet keeps the terminal off the wire; the command still runs.
@@ -88,6 +97,20 @@ full    3 tool calls executed · 3 cards · 1 thinking block · 25 updates
 quiet   3 tool calls executed · 0 cards · 0 thinking       · 17 updates
 summary 3 tool calls executed · 1 folded card              · 23 updates
 ```
+
+Replay, measured on a stored thread with 403 tool calls and 268 thinking chunks
+(`tmp/replay-probe.mjs`: load the session, count `session/update` notifications):
+
+```
+level    tool cards  thought chunks  tool_call_updates
+full              403             268               403
+quiet               0               0                 0
+```
+
+The same probe after a process restart with `DSH_ACP_QUIET=full` and the thread's persisted level at
+`quiet` still replays 0 cards / 0 thought chunks, and `configOptions.quiet` reports `quiet`; switching
+the thread back to `full` restores 403 cards. That is the 0.12.1 fix: the level now outlives the
+record.
 
 The captures are `tmp/quiet-demo/capture-*.json` and the rendered comparison is
 `tmp/quiet-demo/index.html`. Approval path: with `permission_preset=read-only` and a write
@@ -112,10 +135,14 @@ node scripts/quiet-switch-test.mjs   # config option, /quiet, env default, inval
   doing once on the installed build.
 - **Other ACP clients** are untested; the default is `off`, so they are unaffected until asked.
 - **Subagent threads** keep their own records; quiet applies per session, as intended.
+- **A thread that never chose a level** starts from the profile default on each load. That is the
+  intended fallback, but it means changing `DSH_ACP_QUIET` between runs changes those threads too,
+  while a thread with a remembered level keeps its choice.
 
 ## 7. Out of scope
 
 - Making Zed hide already-rendered cards (needs a Zed change).
 - A client-side "collapse all" action.
-- Persisting the level across sessions (the config/profile/env default covers the common case;
-  `/quiet` is session-local by design).
+- ~~Persisting the level across sessions~~ — implemented in 0.12.1 (see §4). The level is
+  remembered per thread id, so a reload replays at it; it still does not alter anything already
+  on the wire.
