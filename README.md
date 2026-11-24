@@ -21,6 +21,18 @@ over the ACP wire.
   `streamDeltas: false` on the acp-enhanced row (`DSH_ACP_STREAM_DELTAS=false`) for the
   older block-granularity behaviour, where cancelled/retried attempts never leak torn
   output at all but nothing renders until the block commits
+- **Quiet mode (fold the process)**: `quiet` config option / `/quiet` / `DSH_ACP_QUIET`
+  picks `full` (thinking blocks and every tool card), `quiet` (no thinking, no per-call
+  cards; a permission prompt still renders on its call), or `summary` (one folded
+  `Worked · N tools` card per turn — expand it for the call list). ACP has no retract
+  primitive, so the level filters at emission time; a card anchored to an approval prompt
+  is materialised just in time and always receives its close-out. Switch per session from
+  the **Process display** dropdown or `/quiet full|quiet|summary`; an invalid value is
+  rejected by name instead of silently falling back (`off` and `default` remain accepted
+  aliases for `full`). File edits still land, and approvals, elicitation forms, plan mode
+  and telemetry are unaffected. `quiet`/`summary` also hide terminal output and the
+  `todo_write`/goal cards — their only visible surface in Zed — though that state stays in
+  the session log and a replay with `full` restores the cards.
 - **Full telemetry**: context usage ring plus cache hit rate / TPS / input-output-reasoning
   tokens / tool timing / turn counts (`usage_update._meta` carries the full breakdown). The
   ring's denominator is the routed model's declared `contextWindow`, folded from the session
@@ -123,9 +135,9 @@ After picking **dsh-acp-enhanced** in Zed's AI Agent panel:
 
 ## Quick start
 
-**Requires `dsh ≥ 0.1.6-alpha.1`** (`npm install -g @deepseek-ai/dsh@0.2.1-rc.2`, or any version
+**Requires `dsh ≥ 0.1.6-alpha.1`** (`npm install -g @deepseek-ai/dsh@0.2.2-rc.5`, or any version
 in the peer range below); the bridge consumes one declared harness surface on every supported
-line — 0.1.6-alpha.1 through 0.2.1 — and never probes older generations at runtime.
+line — 0.1.6-alpha.1 through 0.2.2 — and never probes older generations at runtime.
 
 This package follows the official dsh plugin conventions (it declares `dsh.bundle`), so
 installation matches any official bundle: **one command** — auto-initializes the profile,
@@ -165,6 +177,7 @@ Zed spawns agents with a minimal PATH, so use the shipped launcher
         "DSH_ACP_PROVIDER": "deepseek-official",  // the official provider id
         "DSH_ACP_MODEL": "deepseek-v4-flash",     // the official model id
         "DSH_ACP_PRESET": "standard",             // optional: agent preset id (minimal / standard / code / cordis / yours)
+        "DSH_ACP_QUIET": "summary",               // optional: full | quiet | summary (default full)
         "DSH_ACP_INCLUDE_ALL_PROVIDERS": "true"   // optional: list every registered provider in the model dropdown
       }
     }
@@ -397,7 +410,7 @@ because a preset is data the loader mounts:
 ## Compatibility
 
 One bridge binary, one declared harness surface: **dsh ≥ 0.1.6-alpha.1** (peer range
-`^0.1.6-alpha.1 || ^0.1.7-alpha.1 || ^0.2.0-rc.2 || ^0.2.1-rc.2`). All four lines in that range
+`^0.1.6-alpha.1 || ^0.1.7-alpha.1 || ^0.2.0-rc.2 || ^0.2.1-rc.2 || ^0.2.2-rc.2`). All five lines in that range
 are **boot-verified** — handshake, profile settle and a real `session/new` — on every CI run,
 plus a cross-generation link check and a `scripts/support-claim-test.mjs` guard that pins this
 paragraph's claim against npm's own semver. The bridge consumes only the harness's **declared**
@@ -409,8 +422,12 @@ matrix: 0.1.7 needed exactly two adaptations — a **member probe**
 `resolve()` plus the row's own `broken` verdict) and a **generation-gated row** in
 `cordis.patch.yml` for the repackaged agent-preset roster, which reads the booting
 installation's own manifest version (below); 0.2.0 needed **none** (every package the bridge
-imports changed only by version, and its one new export is additive), and 0.2.1 needs **none
-either** — it is the first line whose range alternative narrows nothing (see below). A host
+imports changed only by version, and its one new export is additive), 0.2.1 needs **none
+either** — it is the first line whose range alternative narrows nothing (see below) — and 0.2.2
+needs **one gated row**: `@deepseek-ai/dsh-tool-subagent-control` dropped its `./list-agents`
+subpath export at 0.2.2-alpha.2 and its main entry registers `list_agents` instead, so the row
+that carries it on the earlier lines is disabled from 0.2.2 on (a row that cannot resolve fails
+the preset compose, and every `session/new` with it). A host
 without either
 falls back to the older shape; neither path can fail a boot.
 
@@ -419,12 +436,19 @@ The one thing that does fail silently is the **host's own peer gate**: from 0.1.
 the running CLI version and, when they do not match, drops that bundle's whole patch layer with
 a single stderr line (`dsh: skipping profile bundle "…"`). A range that stops one line short is
 therefore not a warning but a missing bridge — which is why the range above is both declared
-*and* booted per line. The install path is stricter still: from 0.1.7 the plugin manager also
-resolves **every row `name` in the bundle's patch files** and runs the same gate on each package,
-rejecting the whole installation (`incompatible-version`) when one disagrees — even a row that the
-generation gate disables on that very line. That is why this bridge declares a peer only for the
-packages it actually links against, and lets the ≤ 0.1.6 roster row resolve from the CLI's own
-installation instead.
+*and* booted per line.
+
+Two measured properties of that gate shape the guards in this repo. It resolves with
+`{ includePrerelease: true }`, so `^0.2.1-rc.2` accepts `0.2.2-rc.5`: a ceiling narrower than the
+line that is actually installed does **not** stop the mount, and the damage then surfaces as a
+broken `session/new` on a bridge that handshook fine. And a row `name` that resolves to nothing
+is **not** rejected at install time on 0.2.2 — measured: `dsh plugin add` succeeds with a row
+naming a package that does not exist, and the first `session/new` answers `-32603` with
+`… never started`. Rows that only some lines can resolve are therefore gated in the patch, not
+left to the installer: `scripts/preset-gate-test.mjs` evaluates every anchored gate against every
+declared line, and the CI matrix boots each line. That is also why this bridge declares a peer
+only for the packages it actually links against, and lets the ≤ 0.1.6 roster row resolve from the
+CLI's own installation instead.
 
 ### Support policy
 
@@ -477,7 +501,7 @@ either order the half-upgraded pair is broken:
 
 Checklist:
 
-1. `npm install -g @deepseek-ai/dsh@0.2.1-rc.2` (or any version in the peer range above).
+1. `npm install -g @deepseek-ai/dsh@0.2.2-rc.5` (or any version in the peer range above).
 2. `dsh plugin --profile acp-enhanced add dsh-acp-enhanced@0.11.2`. Upgrading the bridge is
    explicit: the profile's dependency is a caret on 0.x, so `dsh plugin update` will **not**
    move you to a new minor by itself.
@@ -517,7 +541,7 @@ under that home, and dsh heals it to whichever CLI booted last. So:
 Current resolutions are always visible:
 
 ```sh
-node scripts/compat-check.mjs   # dev checkout: installs the 0.1.6-alpha.2, 0.1.7-rc.2, 0.2.0-rc.2 and 0.2.1-rc.2 sets and imports the bridge from each
+node scripts/compat-check.mjs   # dev checkout: installs the 0.1.6-alpha.2, 0.1.7-rc.2, 0.2.0-rc.2, 0.2.1-rc.2 and 0.2.2-rc.5 sets and imports the bridge from each
 node <pkg>/scripts/acp-doctor.mjs   # CLI + closure versions, bundles, and one real boot (shipped)
 ```
 
@@ -595,7 +619,7 @@ carries the layer and the fix.
 | Turn settles with usage but **no reply text** (empty panel) | `ACP_DEBUG=1` and look for `agent/assistant-stream frame=chunk` | From 0.9.0 the only live seam is the `agent/assistant-stream` frames event, with the committed `assistant/message` as the fallback whenever a step streamed nothing. Frames present but no text = a client-side render problem; no frames at all = the fallback path (upgrade the bridge if it is older) |
 | `Unknown agent preset: <id>` after a dsh upgrade | `ls $DSH_HOME/.agent-presets` and the profile's `cordis.patch.yml` | That preset left the roster — from 0.1.7 `$DSH_HOME/.agent-presets` is no longer scanned. Declare it as a `@deepseek-ai/dsh-agent-preset` row ([Your own presets](#your-own-presets)); 0.9.1 opens *blank* sessions under the roster default meanwhile (with a stderr note), but resuming a thread that already ran it keeps failing until the row exists |
 | A capability the profile used to have is silently gone | `node <pkg>/scripts/acp-doctor.mjs` — a degraded boot prints `DEGRADED <n> inactive items` with the entry names | An entry that fails to import does not take the profile down, it just is not there. The bundle was built for another line: it imports an export this line removed (0.1.7 replaced `SettingsProvider` in `dsh-settings` with `SettingsForms`). Upgrade that bundle for this dsh line, or remove it |
-| `dsh: skipping profile bundle "<name>": … peerDependencies {…}` — a whole bundle is gone after a dsh upgrade | that stderr line, the agent's stderr, or `acp-doctor.mjs` (a skipped bundle reports `LAYER manifest-gate` when the boot is down for it — the self-skip — and `DEGRADED` when the boot still works; either way that bundle's capability is gone) | The CLI's peer gate: from 0.1.7 `dsh-app-boot` checks each bundle's declared `@deepseek-ai/dsh*` peers against the running version and drops the bundle's entire patch layer when they do not match (the install path refuses it outright as `incompatible-version`). Only the bundle's publisher can widen the range — upgrade it (`dsh plugin --profile acp-enhanced add dsh-acp-enhanced@0.11.2`), or pin the CLI to a line that bundle declares. This bridge declares all four lines above; when the skipped bundle is a third party's, it is that bundle's range that stops short, and upgrading this bridge cannot help |
+| `dsh: skipping profile bundle "<name>": … peerDependencies {…}` — a whole bundle is gone after a dsh upgrade | that stderr line, the agent's stderr, or `acp-doctor.mjs` (a skipped bundle reports `LAYER manifest-gate` when the boot is down for it — the self-skip — and `DEGRADED` when the boot still works; either way that bundle's capability is gone) | The CLI's peer gate: from 0.1.7 `dsh-app-boot` checks each bundle's declared `@deepseek-ai/dsh*` peers against the running version and drops the bundle's entire patch layer when they do not match (the install path refuses it outright as `incompatible-version`). Only the bundle's publisher can widen the range — upgrade it (`dsh plugin --profile acp-enhanced add dsh-acp-enhanced@0.11.2`), or pin the CLI to a line that bundle declares. This bridge declares all five lines above; when the skipped bundle is a third party's, it is that bundle's range that stops short, and upgrading this bridge cannot help |
 | Session sidebar empty / slow to fill, bridge ≤ 0.9.0 on dsh 0.1.7 | `ls $DSH_HOME/sessions \| wc -l` and the agent's stderr for `timeout: session/list` | The pre-fix list decoded every stored log (see [What 0.1.7 changes about a large session store](CHANGELOG.md#what-017-changes-about-a-large-session-store)); a few hundred sessions made it exceed the 30s wire timeout. Upgrade the bridge to ≥ 0.9.1 — it answers in seconds and streams the remaining titles as `session_info_update` |
 | Plugin edits seem ignored | the profile's `cordis.patch.yml` mtime | Changes apply to the **next** process: open a new agent thread (or restart Zed) |
 | A thread is dead after a Stop: `Internal error: prompt was not queued: Cannot read properties of null (reading 'kind')`, and a config switch in the same thread fails with `{"details":"Cannot read properties of null (reading 'kind')"}` | `ACP_DEBUG=1` — that thread's last `turn/end` carries `reason=null`, and loading it again fails the same way | Bridge ≤ 0.9.1 passed `new Error(...)` as the harness cancel cause, but `AgentCancelCause` is a closed union (`{kind:'user'\|'parent'\|'disposed'\|'hook'}`). The harness's own turn close-out then threw on `assertNever` and persisted `turn/end {reason: null}`; a session projection that folds `reason.kind` unguarded throws on it, so every projection read in that session (prompt, config switch, `session/load`) threw afterwards. The thread itself cannot be recovered — start a new one — and upgrading the bridge removes the cause (guarding `reason?.kind` downstream only stops the throw; the unreadable event stays in the log) |
@@ -605,9 +629,11 @@ carries the layer and the fix.
 
 ```sh
 pnpm install                          # install dev dependencies (repo-pinned CLI and test scripts)
-node scripts/compat-check.mjs         # link check across the supported lines (0.1.6-alpha.2 / 0.1.7-rc.2 / 0.2.0-rc.2 / 0.2.1-rc.2 scratch installs)
+node scripts/compat-check.mjs         # link check across the supported lines (0.1.6-alpha.2 / 0.1.7-rc.2 / 0.2.0-rc.2 / 0.2.1-rc.2 / 0.2.2-rc.5 scratch installs)
 node scripts/support-claim-test.mjs   # the declared range, the CI matrix and the helper agree with npm semver (blocking CI step)
 node scripts/docs-claim-test.mjs      # the READMEs' quoted surface, the changelogs' versions and the two languages' heading parity (blocking CI step)
+node scripts/preset-gate-test.mjs     # cordis.patch.yml's `!!js` gates evaluated per declared dsh line: the subpath row is off from 0.2.2 on (blocking CI step)
+node scripts/service-order-test.mjs   # the optional user-questions service is resolved after apply: a boot-time capture drops ask_user_question on 0.2.2 (blocking CI step)
 node scripts/boot-classify-test.mjs   # a skipped bundle on a working boot is DEGRADED, not a failure; a crash outranks the skip (blocking CI step)
 node scripts/api-surface-check.mjs    # public-surface guard: no undeclared harness API (blocking CI step)
 node scripts/pack-check.mjs           # package integrity: entry points, modes, shipped-file references (blocking CI step)
@@ -624,6 +650,9 @@ node scripts/context-window-test.mjs  # request/context fold: the resumed ring k
 node scripts/tool-result-test.mjs     # tool/result id + body extraction across the supported dsh shapes (no network)
 node scripts/cancel-cause-test.mjs    # cancel-cause contract: every agent.cancel() passes an AgentCancelCause union member (no network)
 node scripts/replay-order-test.mjs     # replay/fallback chunk order: reasoning precedes its reply (no network)
+node scripts/quiet-test.mjs          # quiet policy: level parsing, suppression table, folded card (no network)
+node scripts/quiet-switch-test.mjs   # quiet switch surface: config option, /quiet, env default (no model calls)
+node scripts/acp-quiet-demo.mjs      # real-wire three-level demo + HTML render (needs a model route)
 node scripts/acp-image-e2e.mjs        # image capability e2e (vision-model leg needs an API key)
 node scripts/acp-message-fallback-test.mjs  # live seam + assistant/message fallback: a seam fired and the reply arrived exactly once
 node scripts/acp-launcher-test.mjs     # launcher contract: home never rewritten, drift warning, boot-failure translation
@@ -632,7 +661,7 @@ scripts/init-acp-home.sh              # optional: bootstrap an *isolated* home (
 ```
 
 DevDependency pins for the harness packages use the line's prerelease range (currently
-`^0.2.1-rc.2`, which resolves to the exact closure the pinned `@deepseek-ai/dsh` CLI
+`^0.2.2-rc.5`, which resolves to the exact closure the pinned `@deepseek-ai/dsh` CLI
 itself declares), so the repo's tree and a fresh CLI install resolve one coherent family —
 exact patch pins here mixed with the CLI's
 range-resolved closure produce a split closure (two versions of one name) that breaks

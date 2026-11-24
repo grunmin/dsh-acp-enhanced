@@ -15,7 +15,8 @@
  */
 import { spawn } from 'node:child_process'
 import { Readable, Writable } from 'node:stream'
-import { ClientSideConnection, ndJsonStream } from '@agentclientprotocol/sdk'
+import { ndJsonStream } from '@agentclientprotocol/sdk/unstable'
+import { connectClient } from './lib/acp-client-adapter.mjs'
 
 const [cmd = 'dsh', ...rest] = process.argv.slice(2)
 const args = rest.length > 0 ? rest : ['--profile', 'acp-enhanced']
@@ -103,7 +104,7 @@ const client = {
   },
 }
 
-const conn = new ClientSideConnection(() => client, stream)
+const conn = connectClient(client, stream, { name: 'acp-client-tools-test' })
 
 let failed = 0
 function check(label, ok, detail = '') {
@@ -171,7 +172,7 @@ try {
   // shape (e.g. grouped select options emitted as `{ groupName, options }`
   // instead of `{ group, name, options }`) would slip through and only break
   // in real Zed, where the whole option gets dropped on deserialization.
-  const { zSessionConfigOption, zToolCallUpdate } = await import('../node_modules/@agentclientprotocol/sdk/dist/schema/zod.gen.js')
+  const { zSessionConfigOption, zToolCallUpdate } = await import('../node_modules/@agentclientprotocol/sdk/dist/v1/schema/zod.gen.js')
   const parsedOptions = created.configOptions.map((option) => zSessionConfigOption.safeParse(option))
   check('every config option passes SDK schema validation',
     parsedOptions.every((r) => r.success),

@@ -64,10 +64,17 @@ function blankComments(source) {
   return chars.join('')
 }
 
-/** Every `.cancel(` call with its balanced argument text, in source order. */
+/**
+ * Every `agent.cancel(` call with its balanced argument text, in source order.
+ *
+ * The receiver is part of the needle: `methods.agent.session.cancel` (the ACP
+ * notification name, registered in the app's handler chain) and
+ * `handlers.cancel(params)` are not harness cancels, and a bare `.cancel(`
+ * scan counted them as call sites with a non-union argument.
+ */
 function cancelCalls(source) {
   const calls = []
-  const needle = '.cancel('
+  const needle = 'agent.cancel('
   for (let at = source.indexOf(needle); at !== -1; at = source.indexOf(needle, at + needle.length)) {
     let depth = 1
     let i = at + needle.length

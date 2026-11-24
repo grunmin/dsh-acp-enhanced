@@ -7,6 +7,64 @@
 完整工程记录（测了什么、否决了什么、还剩什么要验）在 [`docs/plans/`](docs/plans/) 下，每条都链过去。
 英文原件见 [CHANGELOG.md](CHANGELOG.md)。
 
+## [未发布]
+
+0.11.2 之后的第一个版本把三件事放在一起发：支持 dsh 0.2.2 线（以及该线引入到本桥的一个回归）、
+迁移到 ACP SDK 2.x、以及 quiet mode。每一块的长篇记录都在 [`docs/plans/`](docs/plans/) 下，这里只
+是发布说明。
+
+### 新增
+
+- **dsh 0.2.2 线**——命名、启动、进矩阵：`^0.2.2-rc.2` 加入 peer 范围，CI 矩阵增加 0.2.2-rc.5 腿
+  （仅 node 24：0.2.2 把 `engines.node` 提到 `>=24.9.0`），`scripts/compat-check.mjs` 增加
+  `framesRegistry022` 代际（cordis `~4.1.0`，include 与 loader `~1.1.0`）。该线在 0.2.2-alpha.2
+  删掉了 `@deepseek-ai/dsh-tool-subagent-control/list-agents`——引用它的行会让该线每个
+  `session/new` 都失败——现在这几行按正在启动的 CLI 自身 manifest（`profileContext.installAnchor`）
+  做版本门控。
+- **该线新增的 preset 行**——`time-context`（每条已声明线都作为 CLI 依赖交付）、`tool-schedule`
+  （0.2.1 起）、`tool-office`（0.2.2 起），各自按能解析它的线门控；两个新门都是失败即关闭，因为
+  某条线解析不到的行会让整个 preset 组装失败，而安装器不会拦住它。`tool-plugin-market` 有意不带：
+  上游那一行本来就是 `disabled: true`，带上只会多一个要解析的名字、不改变行为。
+- **preset 替换的 `notice`**——配置的 preset 已不存在、空会话在替代 preset 下组装时，声明了
+  `session.notices` 的客户端现在还会收到一条 `notice`，排在 `session/new` 响应之后（客户端对还没
+  拿到 id 的会话通知没有路由）。stderr 那行保留给更早的客户端。
+- **quiet mode**——`quiet` 配置项、`/quiet full|quiet|summary`、`DSH_ACP_QUIET` 的 profile/env
+  默认值。默认 `full`，与之前输出一致；`quiet` 去掉思考块和逐个工具卡片；`summary` 把每轮折叠成
+  一张 `Worked · N tools` 卡片。ACP 没有收回消息的机制，所以按级别在发送时过滤，回放路径同样适用；
+  需要审批的调用会即时物化，带完整标题，并保证收到结果更新。
+
+### 变更
+
+- **ACP SDK 1.3.0 → 2.9.1**（schema v1.20.0 → v1.34.0），线协议仍是 v1。2.0 删掉了
+  `AgentSideConnection` 与 `Agent` 接口，服务端改用
+  `agent().onRequest(…).onNotification(…).connect(stream)`，出站调用走连接的 client 上下文。导入
+  路径是 `@agentclientprotocol/sdk/unstable`，因为 2.x 把 `session/new|load|resume` 上的
+  `configOptions` 移出了稳定 v1 入口。
+- elicitation 改走已稳定的 `elicitation/create` 请求（`unstable_createElicitation` 已删除）。
+- 未知会话 id 回 `-32002` 且带 `data.sessionId`（`RequestError.sessionNotFound`），不再是
+  `-32602`，客户端可以据此丢弃过期线程，而不是重试一个注定失败的请求。
+
+### 修复
+
+- **0.2.2 上的 `ask_user_question`**——该线把 `userQuestions` 挂在本插件之后，启动期捕获拿到的是
+  `undefined`，带 elicitation 的工具与它的应答者都被跳过；模型转而调用 harness 自带的同名行，那一行
+  在 ACP 下没有 UI 应答者，于是每个问题都以 `NO_PROVIDER` 失败。现在改为按需解析。
+- `scripts/cancel-cause-test.mjs` 改为匹配 `agent.cancel(`（新 handler 链里的
+  `handlers.cancel(params)` 曾被当成调用点）；`scripts/api-surface-check.mjs` 要求标识符边界，
+  `request.questions.map` 不再被读成别名成员。
+
+### 测试
+
+- `scripts/acp-smoke-keyless.mjs`：36 项，含四个 preset 门、notice 及其顺序、`-32002` 与
+  `data.sessionId`、peer 门跳过行。
+- 新增：`scripts/preset-gate-test.mjs`（每个带锚点的 `!!js` 门对每条已声明线求值）、
+  `scripts/service-order-test.mjs`、`scripts/lib/acp-client-adapter.mjs`（两个 SDK 驱动的测试保留
+  其 mock 编辑器对象）、`scripts/quiet-test.mjs`、`scripts/quiet-switch-test.mjs`、
+  `scripts/acp-quiet-demo.mjs`。
+- 在 0.2.1-rc.2 与 0.2.2-rc.5 上重测——keyless smoke、`acp-client-tools`（编辑器 fs、终端、审批、
+  elicitation）、`acp-resume-test`、`acp-mcp-test`、`acp-message-fallback-test`——并在 `alpha` 线
+  0.2.3-alpha.2 上复验。
+
 ## [0.11.2] - 2026-11-04
 
 一个上下文附件不再能带走整个会话：编辑器光标/选区块折进 prompt，而不是被拒绝。

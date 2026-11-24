@@ -37,7 +37,7 @@ const registry = registryFlag !== -1 ? argv[registryFlag + 1] : 'https://registr
 
 // Runtime dependencies of the bridge itself (package.json "dependencies").
 const bridgeDeps = {
-  '@agentclientprotocol/sdk': '1.3.0',
+  '@agentclientprotocol/sdk': '2.9.1',
   '@deepseek-ai/schemastery': '^3.18.1',
   zod: '^4.4.3',
 }
@@ -164,6 +164,37 @@ const GENERATIONS = {
       '@deepseek-ai/dsh-skill': '0.2.1-rc.2',
       '@deepseek-ai/dsh-tools': '0.2.1-rc.2',
       '@deepseek-ai/dsh-user-approval': '0.2.1-rc.2',
+    },
+  },
+  // 0.2.2 imports the same surface again; the line's breaking change is inside a
+  // package the bridge's *patch rows* name rather than one it imports:
+  // `@deepseek-ai/dsh-tool-subagent-control` dropped its `./list-agents` subpath
+  // export at 0.2.2-alpha.2 and registers `list_agents` from the main entry
+  // instead (0.2.1's main entry registers nothing). The bridge's three
+  // `tool-subagent-list-agents` rows are version-gated in `cordis.patch.yml`, so
+  // this generation pins the package without exercising that subpath. The cordis
+  // pins follow what @deepseek-ai/dsh@0.2.2-rc.5 declares (~4.1.0 / ~1.1.0 /
+  // ~1.1.0), and `@deepseek-ai/dsh-invariants` is still absent.
+  framesRegistry022: {
+    label: '0.2.2+ (agent-preset registry API, 0.2.2 line)',
+    roster: '@deepseek-ai/dsh-agent-preset-registry',
+    deps: {
+      '@deepseek-ai/cordis': '~4.1.0',
+      '@deepseek-ai/cordis-plugin-include': '~1.1.0',
+      '@deepseek-ai/cordis-plugin-loader': '~1.1.0',
+      '@deepseek-ai/dsh': '0.2.2-rc.5',
+      '@deepseek-ai/dsh-agent': '0.2.2-rc.5',
+      '@deepseek-ai/dsh-agent-instructions': '0.2.2-rc.5',
+      '@deepseek-ai/dsh-agent-preset': '0.2.2-rc.5',
+      '@deepseek-ai/dsh-agent-preset-registry': '0.2.2-rc.5',
+      '@deepseek-ai/dsh-llm': '0.2.2-rc.5',
+      '@deepseek-ai/dsh-mcp-client': '0.2.2-rc.5',
+      '@deepseek-ai/dsh-permission-presets': '0.2.2-rc.5',
+      '@deepseek-ai/dsh-session': '0.2.2-rc.5',
+      '@deepseek-ai/dsh-session-query': '0.2.2-rc.5',
+      '@deepseek-ai/dsh-skill': '0.2.2-rc.5',
+      '@deepseek-ai/dsh-tools': '0.2.2-rc.5',
+      '@deepseek-ai/dsh-user-approval': '0.2.2-rc.5',
     },
   },
 }

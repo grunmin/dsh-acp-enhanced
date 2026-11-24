@@ -300,6 +300,8 @@
             name: '@deepseek-ai/dsh-agent-instructions'
             config:
               maxBytes: 65536
+          - id: time-context
+            name: '@deepseek-ai/dsh-time-context'
           - id: tool-bash
             name: '@deepseek-ai/dsh-tool-bash'
             disabled: !!js process.platform === 'win32'
@@ -314,6 +316,22 @@
               sampleOverCapGlobResults: false
           - id: tool-jobs
             name: '@deepseek-ai/dsh-tool-jobs'
+          - id: tool-schedule
+            name: '@deepseek-ai/dsh-tool-schedule'
+            disabled: &toolScheduleLine !!js >-
+              (() => {
+                try {
+                  const anchor = ctx.get('profileContext')?.installAnchor
+                  if (typeof anchor !== 'string') return true
+                  const manifest = JSON.parse(process.getBuiltinModule('node:fs').readFileSync(anchor, 'utf8'))
+                  const version = /^(\d+)\.(\d+)\.(\d+)/.exec(String(manifest?.version ?? ''))
+                  if (version === null) return true
+                  const [major, minor, patch] = version.slice(1).map(Number)
+                  return !(major > 0 || minor > 2 || (minor === 2 && patch >= 1))
+                } catch {
+                  return true
+                }
+              })()
           - id: skill-filesystem
             name: '@deepseek-ai/dsh-skill-filesystem'
           - id: tool-skill
@@ -368,8 +386,31 @@
             config:
               - id: tool-subagent-control
                 name: '@deepseek-ai/dsh-tool-subagent-control'
+              # 0.2.2 folded this tool into the package's main entry and dropped the
+              # `./list-agents` subpath export, so this row cannot resolve there. The main
+              # entry registers `list_agents` itself from 0.2.2-alpha.2 on; on the earlier
+              # lines it registers nothing and this row is the only source of the tool.
+              # A row that cannot resolve fails the whole preset compose ("never started",
+              # and every session/new answers -32603), and a disabled row is never
+              # imported, so the gate turns this row off at 0.2.2 and up and leaves it on
+              # below that — including when the anchor is unreadable, the same fail-open
+              # direction the agent-presets roster row uses.
               - id: tool-subagent-list-agents
                 name: '@deepseek-ai/dsh-tool-subagent-control/list-agents'
+                disabled: &modernSubagentRoster !!js >-
+                  (() => {
+                    try {
+                      const anchor = ctx.get('profileContext')?.installAnchor
+                      if (typeof anchor !== 'string') return false
+                      const manifest = JSON.parse(process.getBuiltinModule('node:fs').readFileSync(anchor, 'utf8'))
+                      const version = /^(\d+)\.(\d+)\.(\d+)/.exec(String(manifest?.version ?? ''))
+                      if (version === null) return false
+                      const [major, minor, patch] = version.slice(1).map(Number)
+                      return major > 0 || minor > 2 || (minor === 2 && patch >= 2)
+                    } catch {
+                      return false
+                    }
+                  })()
               - id: tool-subagent
                 name: '@deepseek-ai/dsh-tool-subagent'
                 config:
@@ -424,6 +465,22 @@
               searchTimeoutMs: 60000
           - id: present
             name: '@deepseek-ai/dsh-tool-present'
+          - id: tool-office
+            name: '@deepseek-ai/dsh-tool-office'
+            disabled: &toolOfficeLine !!js >-
+              (() => {
+                try {
+                  const anchor = ctx.get('profileContext')?.installAnchor
+                  if (typeof anchor !== 'string') return true
+                  const manifest = JSON.parse(process.getBuiltinModule('node:fs').readFileSync(anchor, 'utf8'))
+                  const version = /^(\d+)\.(\d+)\.(\d+)/.exec(String(manifest?.version ?? ''))
+                  if (version === null) return true
+                  const [major, minor, patch] = version.slice(1).map(Number)
+                  return !(major > 0 || minor > 2 || (minor === 2 && patch >= 2))
+                } catch {
+                  return true
+                }
+              })()
           - id: tool-plugin-manager
             name: '@deepseek-ai/dsh-plugin-manager/tools'
             disabled: true
@@ -445,6 +502,8 @@
             name: '@deepseek-ai/dsh-agent-instructions'
             config:
               maxBytes: 65536
+          - id: time-context
+            name: '@deepseek-ai/dsh-time-context'
           - id: tool-bash
             name: '@deepseek-ai/dsh-tool-bash'
             disabled: !!js process.platform === 'win32'
@@ -459,6 +518,9 @@
               sampleOverCapGlobResults: false
           - id: tool-jobs
             name: '@deepseek-ai/dsh-tool-jobs'
+          - id: tool-schedule
+            name: '@deepseek-ai/dsh-tool-schedule'
+            disabled: *toolScheduleLine
           - id: skill-filesystem
             name: '@deepseek-ai/dsh-skill-filesystem'
           - id: tool-skill
@@ -515,6 +577,7 @@
                 name: '@deepseek-ai/dsh-tool-subagent-control'
               - id: tool-subagent-list-agents
                 name: '@deepseek-ai/dsh-tool-subagent-control/list-agents'
+                disabled: *modernSubagentRoster
               - id: tool-subagent
                 name: '@deepseek-ai/dsh-tool-subagent'
                 config:
@@ -575,6 +638,9 @@
               mode: ptc
           - id: present
             name: '@deepseek-ai/dsh-tool-present'
+          - id: tool-office
+            name: '@deepseek-ai/dsh-tool-office'
+            disabled: *toolOfficeLine
           - id: tool-plugin-manager
             name: '@deepseek-ai/dsh-plugin-manager/tools'
             disabled: true
@@ -660,6 +726,8 @@
             name: '@deepseek-ai/dsh-agent-instructions'
             config:
               maxBytes: 65536
+          - id: time-context
+            name: '@deepseek-ai/dsh-time-context'
           - id: tool-bash
             name: '@deepseek-ai/dsh-tool-bash'
             disabled: !!js process.platform === 'win32'
@@ -674,6 +742,9 @@
               sampleOverCapGlobResults: false
           - id: tool-jobs
             name: '@deepseek-ai/dsh-tool-jobs'
+          - id: tool-schedule
+            name: '@deepseek-ai/dsh-tool-schedule'
+            disabled: *toolScheduleLine
           - id: command-goal
             name: '@deepseek-ai/dsh-command-goal'
           - id: tool-goal
@@ -726,6 +797,7 @@
                 name: '@deepseek-ai/dsh-tool-subagent-control'
               - id: tool-subagent-list-agents
                 name: '@deepseek-ai/dsh-tool-subagent-control/list-agents'
+                disabled: *modernSubagentRoster
               - id: tool-subagent
                 name: '@deepseek-ai/dsh-tool-subagent'
                 config:

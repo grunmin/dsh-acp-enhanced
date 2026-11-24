@@ -16,7 +16,8 @@ import { mkdtempSync, readFileSync, writeFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { Readable, Writable } from 'node:stream'
-import { ClientSideConnection, ndJsonStream } from '@agentclientprotocol/sdk'
+import { ndJsonStream } from '@agentclientprotocol/sdk/unstable'
+import { connectClient } from './lib/acp-client-adapter.mjs'
 
 const [cmd = 'dsh', ...rest] = process.argv.slice(2)
 const args = rest.length > 0 ? rest : ['--profile', 'acp-enhanced']
@@ -32,8 +33,7 @@ function check(label, ok, detail = '') {
 function spawnBridge() {
   const child = spawn(cmd, args, { stdio: ['pipe', 'pipe', 'inherit'] })
   const stream = ndJsonStream(Writable.toWeb(child.stdin), Readable.toWeb(child.stdout))
-  const connection = new ClientSideConnection(() => client(), stream)
-  return { child, conn: connection }
+  return { child, conn: connectClient(client(), stream, { name: 'acp-resume-test' }) }
 }
 
 const client = () => ({

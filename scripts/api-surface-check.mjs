@@ -202,7 +202,9 @@ for (const { text } of sources) {
 for (const { file, text } of sources) {
   for (const [alias, service] of aliasToService) {
     const allowed = surface.services[service]?.members ?? []
-    for (const match of text.matchAll(new RegExp(`\\b${alias}\\.([a-zA-Z][\\w$]*)`, 'g'))) {
+    // `(?<![\w$.])` keeps `request.questions.map` from reading as a member
+    // access on an alias named `questions`.
+    for (const match of text.matchAll(new RegExp(`(?<![\\w$.])${alias}\\.([a-zA-Z][\\w$]*)`, 'g'))) {
       const member = match[1]
       if (!allowed.includes(member)) {
         report(file, text, match.index, `undeclared member: ${service}.${member}`)

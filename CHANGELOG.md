@@ -8,6 +8,71 @@ today; per-release notes live here instead. The long-form engineering records �
 measured, what was rejected, what is left to verify — are in [`docs/plans/`](docs/plans/),
 linked from each entry. A Chinese mirror is kept at [CHANGELOG-zh.md](CHANGELOG-zh.md).
 
+## [Unreleased]
+
+The first release since 0.11.2 collects three changes: support for the dsh 0.2.2 line (and a
+regression that line introduced into this bridge), a move to ACP SDK 2.x, and quiet mode. Each area
+keeps its long-form record under [`docs/plans/`](docs/plans/); this entry is the release note.
+
+### Added
+
+- **dsh 0.2.2 line** — declared, booted and matrixed: `^0.2.2-rc.2` joins the peer range, the CI
+  matrix gains a 0.2.2-rc.5 leg (node 24 only: 0.2.2 raises `engines.node` to `>=24.9.0`), and
+  `scripts/compat-check.mjs` gains a `framesRegistry022` generation (cordis `~4.1.0`, include and
+  loader `~1.1.0`). That line dropped `@deepseek-ai/dsh-tool-subagent-control/list-agents` at
+  0.2.2-alpha.2 — the rows that name it killed every `session/new` on the line — so they are now
+  version-gated on the running CLI's own manifest, read through `profileContext.installAnchor`.
+- **Preset rows the line added** — `time-context` (a CLI dependency on every declared line),
+  `tool-schedule` (0.2.1 on) and `tool-office` (0.2.2 on), each gated by the line that can resolve
+  it; the two new gates fail closed, because a row a line cannot resolve fails the whole preset
+  compose and the installer does not catch it. `tool-plugin-market` is deliberately not carried:
+  upstream ships it `disabled: true`, so it would add a name to resolve and no behavior.
+- **`notice` for the preset substitution** — a blank session composed under a substitute preset now
+  also reaches clients that advertise `session.notices`, queued and flushed after the `session/new`
+  response (a client cannot route a session notification for an id it has not received). The stderr
+  line stays for older clients.
+- **Quiet mode** — `quiet` config option, `/quiet full|quiet|summary`, and the `DSH_ACP_QUIET`
+  profile/env default. `full` is the default and matches the previous output; `quiet` drops thinking
+  chunks and per-call tool cards; `summary` folds each turn into one collapsed `Worked · N tools`
+  card. ACP has no retract primitive, so the level filters at emission time, replay paths included;
+  a call that needs approval is materialised just in time, with its full subject, and always
+  receives its close-out.
+
+### Changed
+
+- **ACP SDK 1.3.0 → 2.9.1** (schema v1.20.0 → v1.34.0) on the same v1 wire protocol. 2.0 deleted
+  `AgentSideConnection` and the `Agent` interface, so the server is rebuilt on
+  `agent().onRequest(…).onNotification(…).connect(stream)` with outbound calls on the connection's
+  client context. The import is `@agentclientprotocol/sdk/unstable` because 2.x moved the
+  `configOptions` fields on `session/new|load|resume` out of the stable v1 entrypoint.
+- Elicitation now rides the stable `elicitation/create` request (`unstable_createElicitation` is
+  gone).
+- An unknown session id answers `-32002` with `data.sessionId` (`RequestError.sessionNotFound`)
+  instead of `-32602`, so a client can drop a stale thread instead of retrying a request that cannot
+  succeed.
+
+### Fixed
+
+- **`ask_user_question` on 0.2.2** — that line mounts `userQuestions` after this plugin, so the
+  boot-time capture was `undefined` and both the elicitation-backed tool and its answerer were
+  skipped; the model then called the harness's own row, which has no UI answerer under ACP, and
+  every question failed with `NO_PROVIDER`. The service is resolved on demand now.
+- `scripts/cancel-cause-test.mjs` scans `agent.cancel(` (the new handler chain's
+  `handlers.cancel(params)` was being counted as a call site), and `scripts/api-surface-check.mjs`
+  requires an identifier boundary so `request.questions.map` no longer reads as an alias member.
+
+### Tests
+
+- `scripts/acp-smoke-keyless.mjs`: 36 checks, including the four preset gates, the notice and its
+  ordering, `-32002` with `data.sessionId`, and the peer-gate skip line.
+- New: `scripts/preset-gate-test.mjs` (every anchored `!!js` gate against every declared line),
+  `scripts/service-order-test.mjs`, `scripts/lib/acp-client-adapter.mjs` (the two SDK-driven
+  harnesses keep their mock-editor objects), `scripts/quiet-test.mjs`,
+  `scripts/quiet-switch-test.mjs` and `scripts/acp-quiet-demo.mjs`.
+- Re-verified on 0.2.1-rc.2 and 0.2.2-rc.5 — keyless smoke, `acp-client-tools` (editor fs,
+  terminal, permission, elicitation), `acp-resume-test`, `acp-mcp-test`,
+  `acp-message-fallback-test` — and on the `alpha` line 0.2.3-alpha.2.
+
 ## [0.11.2] - 2026-11-04
 
 A context attachment can no longer take a whole session down: the editor caret/selection block is

@@ -202,6 +202,19 @@ async function main() {
     check('relative additionalDirectories rejected as invalid params',
       bad !== null && /absolute path/.test(bad.message), String(bad?.message))
 
+    // A session id this bridge never issued: -32002 with `data.sessionId` is
+    // what a client uses to drop a stale thread. `invalidParams` (what the
+    // bridge answered before the 2.x mapping) reads as a caller bug instead.
+    const staleId = '11111111-1111-4111-8111-111111111111'
+    const stale = await rpcMessage('session/prompt', {
+      sessionId: staleId,
+      prompt: [{ type: 'text', text: 'hi' }],
+    })
+    check('an unknown session answers -32002, not invalid params',
+      stale?.error?.code === -32002, JSON.stringify(stale?.error).slice(0, 160))
+    check('the session-not-found error carries data.sessionId',
+      stale?.error?.data?.sessionId === staleId, JSON.stringify(stale?.error?.data))
+
     // Slash commands: the adapter advertises them and handles them without a
     // model turn (this whole test runs without any API key).
     const commandsUpdate = await waitFor(
@@ -403,6 +416,10 @@ async function main() {
       let fallbackStderr = ''
       let fallbackBuffer = ''
       const fallbackPending = new Map()
+      // A 2.x client says it understands `notice` with `session.notices`; the
+      // substitution then arrives as a live notice instead of only stderr.
+      const fallbackNotifications = []
+      const fallbackOrder = []
       fallbackChild.stderr.on('data', (data) => { fallbackStderr += String(data) })
       fallbackChild.stdout.on('data', (data) => {
         fallbackBuffer += String(data)
@@ -417,9 +434,14 @@ async function main() {
             continue
           }
           if (message.id !== undefined && fallbackPending.has(message.id)) {
+            fallbackOrder.push({ kind: 'response' })
             fallbackPending.get(message.id)(message)
             fallbackPending.delete(message.id)
+            continue
           }
+          const params = message.params ?? message
+          fallbackNotifications.push(params)
+          fallbackOrder.push({ kind: 'notification', sessionUpdate: params.update?.sessionUpdate })
         }
       })
       let fallbackId = 0
@@ -430,7 +452,10 @@ async function main() {
       })
       try {
         await new Promise((settle) => setTimeout(settle, 1500))
-        const handshake = await ask('initialize', { protocolVersion: 1, clientCapabilities: {} })
+        const handshake = await ask('initialize', {
+          protocolVersion: 1,
+          clientCapabilities: { session: { notices: {} } },
+        })
         const opened = handshake?.result === undefined
           ? undefined
           : await ask('session/new', { cwd: process.cwd(), mcpServers: [] })
@@ -445,6 +470,39 @@ async function main() {
         check('the substitution is reported on stderr',
           fallbackStderr.includes(bogus) && fallbackStderr.includes('composing this session under'),
           JSON.stringify(fallbackStderr.trim().split('\n')[0] ?? ''))
+        // The notice is written from a `setImmediate` armed after the response
+        // (same ordering rule as available_commands_update), so it lands a tick
+        // later than the session/new reply this block just awaited.
+        const fallbackWaitFor = async (predicate, timeoutMs = 4000) => {
+          const deadline = Date.now() + timeoutMs
+          while (Date.now() < deadline) {
+            const hit = fallbackNotifications.find(predicate)
+            if (hit !== undefined) return hit
+            await new Promise((settle) => setTimeout(settle, 50))
+          }
+          return fallbackNotifications.find(predicate)
+        }
+        const notice = await fallbackWaitFor((n) => n.update?.sessionUpdate === 'notice')
+        check('a notice-advertising client gets the substitution as a notice',
+          notice !== undefined, JSON.stringify(fallbackNotifications.map((n) => n.update?.sessionUpdate)))
+        check('the notice names both presets and is a warning',
+          notice?.update?.severity === 'warning'
+          && String(notice?.update?.description ?? '').includes(bogus)
+          && String(notice?.update?.description ?? '').includes(String(presetOption?.currentValue)),
+          JSON.stringify(notice?.update ?? {}).slice(0, 200))
+        check('the notice names the declared preset to add',
+          String(notice?.update?.description ?? '').includes('@deepseek-ai/dsh-agent-preset'),
+          String(notice?.update?.title ?? ''))
+        // Same ordering rule as available_commands_update: a notice for a
+        // session id the client has not received yet is unroutable.
+        const noticeIdx = fallbackOrder.findIndex((m) => m.sessionUpdate === 'notice')
+        const openIdx = fallbackOrder.findIndex((m) => m.kind === 'response')
+        check('the notice lands after the session/new response',
+          noticeIdx !== -1 && openIdx !== -1 && noticeIdx > openIdx,
+          `response@${openIdx} notice@${noticeIdx}`)
+        check('the session id the notice names is the opened one',
+          notice?.sessionId === opened?.result?.sessionId,
+          `${notice?.sessionId} vs ${opened?.result?.sessionId}`)
       } finally {
         fallbackChild.kill()
       }
