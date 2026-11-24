@@ -8,7 +8,7 @@ today; per-release notes live here instead. The long-form engineering records â€
 measured, what was rejected, what is left to verify â€” are in [`docs/plans/`](docs/plans/),
 linked from each entry. A Chinese mirror is kept at [CHANGELOG-zh.md](CHANGELOG-zh.md).
 
-## [Unreleased]
+## [0.12.0] - 2026-11-24
 
 The first release since 0.11.2 collects three changes: support for the dsh 0.2.2 line (and a
 regression that line introduced into this bridge), a move to ACP SDK 2.x, and quiet mode. Each area
