@@ -99,7 +99,7 @@ const calls = FILES.flatMap((file) => cancelCalls(blankComments(readFileSync(joi
 
 // The scanner is the test: a guard that silently finds nothing passes forever,
 // so pin the call sites it is responsible for and fail when one appears or goes.
-check('the scanner sees every cancel call it guards', calls.length === 2,
+check('the scanner sees every cancel call it guards', calls.length === 3,
   calls.map((c) => `${c.file}:${c.line}`).join(', ') || 'none')
 
 for (const call of calls) {

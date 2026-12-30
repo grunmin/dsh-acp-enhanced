@@ -161,6 +161,8 @@ async function main() {
     const extraRoot = path.resolve(repo, 'lib')
     check('initialize advertises additionalDirectories',
       init.agentCapabilities?.sessionCapabilities?.additionalDirectories !== undefined)
+    check('initialize advertises session/resume',
+      init.agentCapabilities?.sessionCapabilities?.resume !== undefined)
     const multi = await rpc('session/new', {
       cwd: process.cwd(),
       additionalDirectories: [extraRoot, extraRoot, process.cwd()],
@@ -194,6 +196,54 @@ async function main() {
         && (reloaded.configOptions ?? []).some((option) => option.id === 'model')
         && Array.isArray(reloaded.modes?.availableModes) && reloaded.modes.availableModes.length >= 3,
       JSON.stringify(Object.keys(reloaded ?? {})))
+
+    // ── session/resume and conditional session/delete ────────────────────────
+    // resume attaches a stored session without replaying its history (that
+    // stays session/load's job), and delete is advertised only when the
+    // mounted persistence backend reports the capability (0.4 JSONL).
+    await rpc('session/prompt', { sessionId: multi.sessionId, prompt: [{ type: 'text', text: '/status' }] })
+    await rpc('session/close', { sessionId: multi.sessionId })
+    const replayMark = notifications.length
+    const resumed = await rpc('session/resume', {
+      sessionId: multi.sessionId,
+      cwd: process.cwd(),
+      additionalDirectories: [extraRoot],
+      mcpServers: [],
+    })
+    check('session/resume returns both configOptions and modes',
+      Array.isArray(resumed.configOptions)
+        && resumed.configOptions.some((option) => option.id === 'model')
+        && Array.isArray(resumed.modes?.availableModes) && resumed.modes.availableModes.length >= 3,
+      JSON.stringify(Object.keys(resumed)))
+    await new Promise((resolve) => setTimeout(resolve, 150))
+    check('session/resume does not replay the stored history',
+      !notifications.slice(replayMark).some((n) => n.sessionId === multi.sessionId
+        && n.update?.sessionUpdate === 'agent_message_chunk'))
+    if (init.agentCapabilities?.sessionCapabilities?.delete !== undefined) {
+      const deleted = await rpc('session/delete', { sessionId: multi.sessionId })
+      check('session/delete accepts a live session and returns an empty object',
+        deleted !== null && typeof deleted === 'object' && Object.keys(deleted).length === 0,
+        JSON.stringify(deleted))
+      const afterDelete = await rpc('session/list', { cwd: process.cwd() })
+      check('session/list omits a deleted session',
+        !(afterDelete.sessions ?? []).some((s) => s.sessionId === multi.sessionId))
+      const resumeDeleted = await rpcMessage('session/resume', {
+        sessionId: multi.sessionId,
+        cwd: process.cwd(),
+        additionalDirectories: [],
+        mcpServers: [],
+      })
+      check('resuming a deleted session fails',
+        resumeDeleted.error !== undefined, JSON.stringify(resumeDeleted.error).slice(0, 160))
+      const again = await rpc('session/delete', { sessionId: multi.sessionId })
+      check('session/delete is idempotent for an absent session',
+        again !== null && typeof again === 'object' && Object.keys(again).length === 0,
+        JSON.stringify(again))
+    } else {
+      const unsupported = await rpcMessage('session/delete', { sessionId: multi.sessionId })
+      check('undeclared session/delete answers method not found',
+        unsupported?.error?.code === -32601, JSON.stringify(unsupported?.error).slice(0, 160))
+    }
     const bad = await rpc('session/new', {
       cwd: process.cwd(),
       additionalDirectories: ['relative/path'],

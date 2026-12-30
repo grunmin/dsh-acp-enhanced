@@ -8,6 +8,21 @@ today; per-release notes live here instead. The long-form engineering records �
 measured, what was rejected, what is left to verify — are in [`docs/plans/`](docs/plans/),
 linked from each entry. A Chinese mirror is kept at [CHANGELOG-zh.md](CHANGELOG-zh.md).
 
+## [0.14.0] - 2026-12-30
+
+ACP's stable session-lifecycle methods are now exposed where the mounted harness supports them. `session/resume` reattaches a stored session without replaying its history, and `session/delete` is advertised only when the persistence backend reports `capabilities().delete`. Long-form record:
+[`docs/plans/2026-12-30-session-lifecycle.md`](docs/plans/2026-12-30-session-lifecycle.md).
+
+### Added
+
+- **`session/resume`** — advertised in `sessionCapabilities.resume` and implemented on the same attach path as `session/load`; it honours `cwd`, `additionalDirectories` and `mcpServers` and returns `configOptions` plus `modes`, while leaving history replay to `session/load`.
+- **Conditional `session/delete`** — advertised as `sessionCapabilities.delete` only when the mounted persistence backend reports `capabilities().delete` (0.4 JSONL; the SQLite backend reports false, and 0.3 and older expose no delete API). It cancels and disposes a live record, then reserves and deletes the stored log, mapping an owned session to invalid params and an unsupported backend to method-not-found; a missing session deletes idempotently.
+
+### Tests
+
+- **`scripts/acp-smoke-keyless.mjs`** now pins the `resume` capability, resumes a closed session with additional roots without history replay, deletes the live resumed session where advertised (list omission, failed resume, idempotent repeat), and asserts method-not-found where the capability is absent.
+- **`scripts/acp-resume-test.mjs`** checks the `resume` capability and exercises `session/delete` when advertised, keeping the unchanged-list assertion for older lines.
+
 ## [0.13.0] - 2026-12-30
 
 The 0.3.0 and 0.4.0 lines are now declared, booted and matrixed. Neither line changes an API the

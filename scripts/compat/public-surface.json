@@ -88,8 +88,8 @@
       "members": ["installAnchor"]
     },
     "sessionPersistence": {
-      "declaredIn": "docs/capability-seams.md: ctx.sessionPersistence (owner packages/session/session-persistence); abstract class declares create/open/flush/stat/list",
-      "members": ["create", "open", "flush", "stat", "list"]
+      "declaredIn": "docs/capability-seams.md: ctx.sessionPersistence (owner packages/session/session-persistence); abstract class declares create/open/flush/stat/list; docs/subsystems/persistence.md 'Session deletion' (0.4.0-rc.2) adds capabilities(): { delete: boolean } and reserveDeletion(id, options?): Promise<SessionDeletionReservation> with delete()/release(). Both delete members are duck-typed: the 0.3.0-rc.5 and older persistence packages expose neither.",
+      "members": ["create", "open", "flush", "stat", "list", "capabilities", "reserveDeletion"]
     },
     "attachments": {
       "declaredIn": "docs/capability-seams.md: ctx.attachments 'Durable binary attachment storage' (owner packages/attachment/attachment); AttachmentStore declares abstract readonly imageLimits and abstract validateImage/saveImage (lib/types/index.d.ts, verified against 0.1.5-rc.2)",

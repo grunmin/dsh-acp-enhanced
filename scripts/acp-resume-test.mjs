@@ -108,11 +108,12 @@ try {
   })
   check('agent advertises loadSession', init.agentCapabilities?.loadSession === true,
     JSON.stringify(init.agentCapabilities?.loadSession))
-  check('agent advertises session/list + session/close, but not session/delete',
+  check('agent advertises session/list, session/close and session/resume',
     init.agentCapabilities?.sessionCapabilities?.list !== undefined
       && init.agentCapabilities?.sessionCapabilities?.close !== undefined
-      && init.agentCapabilities?.sessionCapabilities?.delete === undefined,
+      && init.agentCapabilities?.sessionCapabilities?.resume !== undefined,
     JSON.stringify(init.agentCapabilities?.sessionCapabilities))
+  const deleteAdvertised = init.agentCapabilities?.sessionCapabilities?.delete !== undefined
   const loaded = await c2.loadSession({ sessionId: sid, cwd: process.cwd(), mcpServers: [] })
   check('session/load returns config', Array.isArray(loaded.configOptions) && loaded.configOptions.length >= 2,
     JSON.stringify((loaded.configOptions ?? []).map((o) => o.id)))
@@ -174,20 +175,33 @@ try {
       `fresh used=${freshUsage.used} size=${freshUsage.size}; resumed used=${resumedUsage.used} size=${resumedUsage.size}`)
   }
 
-  // ── session/list ──────────────────────────────────────────────────────────
-  // `session/delete` is gone (no public persistence delete exists), so the
-  // artifact stays: a list after the old delete point must be unchanged.
+  // ── session/list and conditional session/delete ───────────────────────────
   const listed = await c2.listSessions({ cwd: process.cwd() })
   const entry = (listed.sessions ?? []).find((s) => s.sessionId === sid)
   check('session/list returns the persisted session', entry !== undefined,
     JSON.stringify((listed.sessions ?? []).map((s) => ({ id: s.sessionId, title: s.title, cwd: s.cwd }))))
   check('listed session carries a title and cwd', typeof entry?.title === 'string' && entry.title.length > 0 && entry.cwd === process.cwd(),
     JSON.stringify(entry))
-  const after = await c2.listSessions({ cwd: process.cwd() })
-  check('session/list is unchanged without session/delete',
-    (after.sessions ?? []).length === (listed.sessions ?? []).length
-      && (after.sessions ?? []).some((s) => s.sessionId === sid),
-    JSON.stringify((after.sessions ?? []).map((s) => s.sessionId)))
+  if (deleteAdvertised) {
+    const deleted = await c2.deleteSession({ sessionId: sid })
+    check('session/delete removes the persisted session',
+      deleted !== null && typeof deleted === 'object' && Object.keys(deleted).length === 0,
+      JSON.stringify(deleted))
+    const after = await c2.listSessions({ cwd: process.cwd() })
+    check('session/list omits the deleted session',
+      !(after.sessions ?? []).some((s) => s.sessionId === sid),
+      JSON.stringify((after.sessions ?? []).map((s) => s.sessionId)))
+    const again = await c2.deleteSession({ sessionId: sid })
+    check('session/delete is idempotent for an absent session',
+      again !== null && typeof again === 'object' && Object.keys(again).length === 0,
+      JSON.stringify(again))
+  } else {
+    const after = await c2.listSessions({ cwd: process.cwd() })
+    check('session/list is unchanged without session/delete',
+      (after.sessions ?? []).length === (listed.sessions ?? []).length
+        && (after.sessions ?? []).some((s) => s.sessionId === sid),
+      JSON.stringify((after.sessions ?? []).map((s) => s.sessionId)))
+  }
 
   child.kill('SIGTERM')
   await new Promise((r) => setTimeout(r, 500))

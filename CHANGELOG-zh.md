@@ -7,6 +7,21 @@
 完整工程记录（测了什么、否决了什么、还剩什么要验）在 [`docs/plans/`](docs/plans/) 下，每条都链过去。
 英文原件见 [CHANGELOG.md](CHANGELOG.md)。
 
+## [0.14.0] - 2026-12-30
+
+ACP 的稳定会话生命周期方法现在按挂载的 harness 能力暴露。`session/resume` 重新挂载已持久化会话且不回放历史；`session/delete` 仅在持久化后端报告 `capabilities().delete` 时广播。完整工程记录见
+[`docs/plans/2026-12-30-session-lifecycle.md`](docs/plans/2026-12-30-session-lifecycle.md)。
+
+### 新增
+
+- **`session/resume`** —— 在 `sessionCapabilities.resume` 中声明，与 `session/load` 共用挂载路径；支持 `cwd`、`additionalDirectories` 与 `mcpServers`，返回 `configOptions` 与 `modes`，历史回放仍由 `session/load` 负责。
+- **条件性 `session/delete`** —— 仅在挂载的持久化后端报告 `capabilities().delete` 时声明 `sessionCapabilities.delete`（0.4 JSONL；SQLite 后端报告 false，0.3 及更早没有删除 API）。它先取消失活记录并释放，再预留并删除持久化日志；会话仍被占用映射为 invalid params，不支持的 backend 映射为 method-not-found；不存在的会话删除保持幂等。
+
+### 测试
+
+- **`scripts/acp-smoke-keyless.mjs`** 现在钉住 `resume` 能力，关闭会话后带附加根 resume 且验证无历史回放；在广播删除能力的分支里删除活跃的 resumed 会话（列表移除、resume 失败、重复删除幂等），在能力缺失的分支里断言 method-not-found。
+- **`scripts/acp-resume-test.mjs`** 校验 `resume` 能力，并在广播时执行 `session/delete`；旧线仍保留列表不变的断言。
+
 ## [0.13.0] - 2026-12-30
 
 0.3.0 与 0.4.0 线现在已声明、已启动并纳入 CI 矩阵。这两条线都没有改动桥导入的 API：变化在 patch

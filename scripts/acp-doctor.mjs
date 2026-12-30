@@ -255,9 +255,10 @@ if (handshake?.result !== undefined && exited === undefined) {
 }
 const createdSessionId = opened?.result?.sessionId
 
-// A diagnostic must not litter the archive, and `session/delete` does not exist
-// (no public persistence delete upstream), so remove the throwaway session's
-// artifact directly — it has no events beyond its header.
+// A diagnostic must not litter the archive. Remove the throwaway session's
+// artifact directly: that keeps cleanup independent of the persistence
+// backend's delete capability (and works on dsh lines that predate it). It
+// has no events beyond its header.
 if (createdSessionId !== undefined) {
   const sessionsRoot = join(dshHome, 'sessions')
   if (existsSync(sessionsRoot)) {

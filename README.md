@@ -97,14 +97,17 @@ over the ACP wire.
 
 ### Sessions
 
-- **Resume & archive**: `session/load` restores past threads (full replay); `session/list`
+- **Resume & archive**: `session/resume` reattaches a stored thread without replaying its
+  history; `session/load` restores the same thread with a full replay; `session/list`
   lists the thread archive (titled, sorted by last activity); `session/close` drops the
-  in-memory record so a later `session/load` resumes from the persisted log; live title
-  updates. `session/delete` is deliberately **not** advertised — the harness declares no
-  public persistence delete (see [Compatibility](#compatibility))
+  in-memory record so a later load or resume restores it from the persisted log; live
+  title updates. `session/delete` is advertised when the mounted persistence backend
+  reports `capabilities().delete` (dsh 0.4 JSONL; the SQLite backend reports false, and
+  dsh 0.3 and older expose no delete API), and removes the live record and stored log;
+  otherwise the bridge leaves the capability absent and answers method-not-found
 - **Multi-root workspaces**: `sessionCapabilities.additionalDirectories` is advertised,
   so Zed no longer shows "this agent doesn't currently support multi-root workspaces"
-  and instead passes every workspace root on `session/new` / `session/load`. All roots
+  and instead passes every workspace root on `session/new` / `session/load` / `session/resume`. All roots
   are described to the model in the system prompt and reported on `session/list`; the
   sandbox keeps the primary `cwd` as its single writable root (see Known limitations)
 
@@ -489,6 +492,7 @@ upstream keeps those fields out of the stable v1 surface.
 
 | Bridge | Supported dsh lines | What changed |
 |---|---|---|
+| **0.14.0** | `^0.1.6-alpha.1 \|\| ^0.1.7-alpha.1 \|\| ^0.2.0-rc.2 \|\| ^0.2.1-rc.2 \|\| ^0.2.2-rc.2 \|\| ^0.3.0-rc.5 \|\| ^0.4.0-rc.2` | no range change; ACP `session/resume` reattaches a stored session without history replay (it shares the `session/load` attach path); `session/delete` is advertised only when the mounted persistence backend reports `capabilities().delete` (0.4 JSONL; SQLite and 0.3-and-older omit it), removes a live or stored session, and stays method-not-found elsewhere; smoke coverage extended |
 | **0.13.0** | `^0.1.6-alpha.1 \|\| ^0.1.7-alpha.1 \|\| ^0.2.0-rc.2 \|\| ^0.2.1-rc.2 \|\| ^0.2.2-rc.2 \|\| ^0.3.0-rc.5 \|\| ^0.4.0-rc.2` | 0.3.0 and 0.4.0 lines declared, booted and matrixed; the copied preset rows follow `dsh-web-app@0.4` (0.3 adds `chat`, `tool-cordis`, `tool-document` and `tool-registry-ptc`, 0.4 adds `progress-updates` and drops the delegation/workflow group), each row behind the line that can resolve it; subagent rows carry both the 0.1.7–0.2.1 and 0.2.2+ config keys; docs and CI matrix extended to seven lines |
 | **0.12.2** | `^0.1.6-alpha.1 \|\| ^0.1.7-alpha.1 \|\| ^0.2.0-rc.2 \|\| ^0.2.1-rc.2 \|\| ^0.2.2-rc.2 \|\| ^0.3.0-rc.5 \|\| ^0.4.0-rc.2` | no range change; every turn that calls a tool works again on the 0.1.6 line — the bridge now takes `installModelSelection` from the running CLI's own tree, whose loops define the listener payloads |
 | **0.12.1** | `^0.1.6-alpha.1 \|\| ^0.1.7-alpha.1 \|\| ^0.2.0-rc.2 \|\| ^0.2.1-rc.2 \|\| ^0.2.2-rc.2 \|\| ^0.3.0-rc.5 \|\| ^0.4.0-rc.2` | no range change; model selection on the 0.2.2 line routes through `agent.model` (the `/model` switch and the editor dropdown now reach the route the session actually runs on); `/status` rebuilt on the telemetry readout — k/M units, usage bar and percentage, session token totals, tok/s, cache hit and tool timing; the quiet level is remembered per thread, so a reloaded thread replays at its level instead of the profile default |
@@ -726,10 +730,12 @@ subagent tree is idle too (`waitForSubagents: false` or `DSH_ACP_WAIT_SUBAGENTS=
 as soon as the root's own turn ends); while it is open the editor cannot send another prompt,
 and stop ends the wait. MCP supports stdio and streamable HTTP
 (legacy SSE / `acp` transports are not advertised).
-`session/fork` / `session/resume` are not implemented (capabilities
-undeclared, compliant clients will not call them). `session/delete` is not advertised
-either: the harness declares no public persistence delete, so persisted sessions are
-never removed by the bridge (see [Compatibility](#compatibility)).
+`session/fork` is not implemented (capability undeclared, so compliant clients will not
+call it). `session/resume` attaches a stored session without replay; use `session/load`
+when the client needs the history replayed. `session/delete` is advertised only when the
+mounted persistence backend reports `capabilities().delete` (dsh 0.4 JSONL; the SQLite
+backend reports false, and dsh 0.3 and older expose no delete API), so on those backends
+persisted sessions are never removed by the bridge (see [Compatibility](#compatibility)).
 
 Multi-root workspaces are advertised and all roots are visible to the model, but dsh's
 sandbox policy resolves **one writable root per session** (the primary `cwd`, i.e.
