@@ -101,7 +101,7 @@ const home = fs.mkdtempSync(path.join(os.tmpdir(), 'dsh-subagent-wait-e2e-'))
 function cleanEnv(extra = {}) {
   const env = { ...process.env, PATH }
   for (const key of Object.keys(env)) if (key.startsWith('DSH_')) delete env[key]
-  return { ...env, DSH_HOME: home, MOCK_API_KEY: 'mock-key', ...extra }
+  return { ...env, DSH_HOME: home, MOCK_API_KEY: 'mock-key', DSH_ACP_PROVIDER: 'mock', DSH_ACP_MODEL: 'mock-1', ...extra }
 }
 
 let activeChild

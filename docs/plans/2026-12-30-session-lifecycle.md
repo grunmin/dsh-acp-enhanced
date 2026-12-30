@@ -51,7 +51,7 @@ Expose the two stable ACP session-lifecycle methods the bridge was still missing
 
 ## Out of scope and limitations
 
-- `session/fork` remains unimplemented (unstable ACP capability; no declaration).
+- `session/fork` was out of scope for 0.14.0; it is implemented in 0.15.0 (see `2026-12-30-session-fork.md`).
 - `session/resume` deliberately does not replay stored messages; clients that need the transcript call `session/load`.
 - Deletion availability is a backend property: on dsh 0.4 SQLite and on 0.3-and-older lines the capability is absent and persisted logs stay on disk.
 - The model-backed e2e legs (including the updated `acp-resume-test.mjs`) need `DEEPSEEK_API_KEY` and were not run locally.

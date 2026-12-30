@@ -14,6 +14,7 @@ ACP 的 unstable `session/fork` 方法现在在具备 0.3+ SessionData 层的 ha
 
 ### 新增
 
+- **`waitForSubagents`** —— `session/prompt` 现在会一直保持打开，直到根 agent 的整棵子 agent 树空闲，而不再只等待根自己的回合结束（`waitForSubagents: false` 或 `DSH_ACP_WAIT_SUBAGENTS=false` 可恢复立即返回）。取消、新 prompt 与错误会提前结束等待；宿主没有 `subagents.waitForTreeWork` 时，桥退化为只等待根自身的静默。同时新增 `waitForTreeWork` 公共表面声明与 `scripts/acp-subagent-wait-test.mjs`。
 - **`session/fork`** —— 仅在宿主暴露 `sessionData`、`sessionQuery.observeSession` 与 `agents.createFromData` 时声明 `sessionCapabilities.fork`（dsh 0.3 与 0.4；0.2.2 及更早没有）。处理器校验 `cwd`、`additionalDirectories` 与 `mcpServers`；本桥不广播 ACP 会话游标，因此任何非空 `cursorId` 都按 invalid params 拒绝；通过 `sessionQuery` 观察冷或活源会话，把整会话切点定在最后一个已存储事件，以 `cwd` 与继承预设调用 `ReadonlySessionData.fork`，再通过 `agents.createFromData` 创建子会话（传 `mode: 'create'`，0.3 要求该字段、0.4 忽略它），返回 `sessionId`、`modes` 与 `configOptions`。源会话不存在映射为 `-32002`；源会话没有已存储事件或预设不可解析映射为 invalid params。
 - **公共表面白名单** —— 登记 `agents.createFromData`、`sessionData` 服务与 `sessionQuery.observeSession` 及其上游出处。
 
