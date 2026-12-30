@@ -46,12 +46,18 @@ jobs:
         # named a package subpath that line had removed
         # (`@deepseek-ai/dsh-tool-subagent-control/list-agents`). The leg exists
         # to boot the fix, not to widen the gate.
-        dsh-version: ['0.1.6-alpha.2', '0.1.7-rc.2', '0.2.0-rc.2', '0.2.1-rc.2', '0.2.2-rc.5']
+        dsh-version: ['0.1.6-alpha.2', '0.1.7-rc.2', '0.2.0-rc.2', '0.2.1-rc.2', '0.2.2-rc.5', '0.3.0-rc.5', '0.4.0-rc.2']
         exclude:
           # dsh 0.2.2's manifest declares engines.node >=24.9.0; a 22 leg would
           # boot a runtime upstream no longer supports.
           - node-version: 22
             dsh-version: '0.2.2-rc.5'
+          # 0.3.0 and 0.4.0 declare engines.node >=24 (0.4 requires
+          # ^24.22.3 || >=26.13.1), so their legs run on node 24 only.
+          - node-version: 22
+            dsh-version: '0.3.0-rc.5'
+          - node-version: 22
+            dsh-version: '0.4.0-rc.2'
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4

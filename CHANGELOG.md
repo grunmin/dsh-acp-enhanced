@@ -8,6 +8,50 @@ today; per-release notes live here instead. The long-form engineering records �
 measured, what was rejected, what is left to verify — are in [`docs/plans/`](docs/plans/),
 linked from each entry. A Chinese mirror is kept at [CHANGELOG-zh.md](CHANGELOG-zh.md).
 
+## [0.13.0] - 2026-12-30
+
+The 0.3.0 and 0.4.0 lines are now declared, booted and matrixed. Neither line changes an API the
+bridge imports: what moved is the preset content the patch copies from `@deepseek-ai/dsh-web-app`.
+0.3 adds the `chat` preset and the `tool-cordis`, `tool-document` and `tool-registry-ptc` rows
+(ending `tool-office` and `tool-executor-ptc`), and 0.4 adds `progress-updates` and drops the
+`delegation`/workflow group. The copies follow that shape with a version gate on every row a line
+cannot resolve, and the subagent rows carry both the 0.1.7–0.2.1 and 0.2.2+ configuration keys so
+each line's own schema keeps the pair it knows. Long-form record:
+[`docs/plans/2026-12-30-dsh-0.3-0.4-support.md`](docs/plans/2026-12-30-dsh-0.3-0.4-support.md).
+
+### Added
+
+- **dsh 0.3.0 and 0.4.0 support** — peer ranges widened with `^0.3.0-rc.5 || ^0.4.0-rc.2`, both
+  lines added to the CI boot matrix (node 24 only, since their manifests require ≥24) and to
+  `scripts/compat-check.mjs`'s link generations; `scripts/support-claim-test.mjs` now covers all
+  seven declared lines and the new ceiling edges.
+- **Preset fidelity to `dsh-web-app@0.4.0-rc.2`** — the `chat` preset (0.3+) joins the ACP
+  dropdown; copied presets gain `progress-updates` (0.4+), `tool-cordis` and `tool-document`
+  (0.3+), `tool-registry-ptc` (0.3+, replacing `tool-executor-ptc`), and the profile-aware
+  `tool-plugin-market` row (0.2.2+). The `delegation` group is switched off from 0.4 on, where
+  upstream removed `workflow-ptc`/`tool-workflow`; `tool-presentation` is kept only below 0.2.2.
+- **Subagent configuration on every line** — the copied subagent rows send both the old
+  `modelSelectionSettings`/`backgroundMode` pair and the 0.2.2+ `modelSelection`/`modelDiscovery`
+  pair; the non-strict schemas keep the pair each line understands, so 0.2.2–0.4 regain model
+  selection that the old copy had silently dropped.
+- **New preset gate test coverage** — `scripts/preset-gate-test.mjs` evaluates nine anchored gates
+  across the seven lines, including the 0.3/0.4 row boundaries and the fail-open/fail-closed
+  directions.
+
+### Changed
+
+- Copied preset prose and configuration follow 0.4: the plan-mode section, the cordis persona
+  sentence, `skill-filesystem.customSkillDirs` in standard/ptc and cordis's
+  `excludedSkills` (ignored by older non-strict schemas).
+
+### Tests
+
+- **0.1.6 link probe no longer drifts on fresh resolution** — the `framesNext` generation now pins cordis 4.0.2 / plugin-include 1.0.7 / plugin-loader 1.0.3 (the floors the 0.1.6 manifest declares) so a clean install reproduces that line instead of resolving the 2026-11-04 cordis release whose export list no longer matches.
+- Keyless smoke passes on 0.2.2-rc.5, 0.3.0-rc.5 and 0.4.0-rc.2; on the 0.3/0.4 probes it also
+  composes the `chat`, `ptc`, `minimal` and `cordis` presets (forced via `DSH_ACP_PRESET`).
+  Quiet switch and MCP mount pass on 0.4.0-rc.2. The offline guards, package integrity and launcher
+  contract pass.
+
 ## [0.12.2] - 2026-11-25
 
 The 0.1.6 line crashed on any turn that called a tool: the bridge installed its own copy of

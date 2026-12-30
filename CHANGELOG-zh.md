@@ -7,6 +7,37 @@
 完整工程记录（测了什么、否决了什么、还剩什么要验）在 [`docs/plans/`](docs/plans/) 下，每条都链过去。
 英文原件见 [CHANGELOG.md](CHANGELOG.md)。
 
+## [0.13.0] - 2026-12-30
+
+0.3.0 与 0.4.0 线现在已声明、已启动并纳入 CI 矩阵。这两条线都没有改动桥导入的 API：变化在 patch
+拷贝自 `@deepseek-ai/dsh-web-app` 的预设内容。0.3 新增 `chat` 预设与 `tool-cordis`、`tool-document`、`tool-registry-ptc` 三行（`tool-office` 与 `tool-executor-ptc` 到此为止），0.4 新增 `progress-updates` 并去掉 `delegation`/workflow 组。拷贝按这个形状走，每个某条线解析不到的行都带版本门控；子代理行同时携带 0.1.7–0.2.1 与 0.2.2+ 的配置键，各线自己的 schema 会保留它认识的那一对。完整工程记录见
+[`docs/plans/2026-12-30-dsh-0.3-0.4-support.md`](docs/plans/2026-12-30-dsh-0.3-0.4-support.md)。
+
+### 新增
+
+- **支持 dsh 0.3.0 与 0.4.0** —— peer 范围扩为 `^0.3.0-rc.5 || ^0.4.0-rc.2`，两条线加入 CI 启动矩阵
+  （仅 node 24，因为 manifest 要求 ≥24），并加入 `scripts/compat-check.mjs` 的链接代际；
+  `scripts/support-claim-test.mjs` 覆盖全部七条声明线与新的上限边界。
+- **预设对齐 `dsh-web-app@0.4.0-rc.2`** —— `chat` 预设（0.3+）进入 ACP 下拉；拷贝的预设补上
+  `progress-updates`（0.4+）、`tool-cordis` 与 `tool-document`（0.3+）、`tool-registry-ptc`（0.3+，替代 `tool-executor-ptc`），以及按 profile 启用的 `tool-plugin-market` 行（0.2.2+）。`delegation` 组从 0.4 起关闭，上游在 0.4 移除了 `workflow-ptc`/`tool-workflow`；`tool-presentation` 只在 0.2.2 以下保留。
+- **每条线的子代理配置** —— 拷贝的子代理行同时发出旧的 `modelSelectionSettings`/`backgroundMode` 与
+  0.2.2+ 的 `modelSelection`/`modelDiscovery`；非严格 schema 保留各线认识的那一对，于是 0.2.2–0.4
+  重新获得旧拷贝悄悄丢掉的模型选择。
+- **预置门控测试覆盖** —— `scripts/preset-gate-test.mjs` 对七条线求值九个带锚点的门，覆盖 0.3/0.4
+  的行边界与 fail-open/fail-closed 方向。
+
+### 变更
+
+- 拷贝的预设文案与配置跟随 0.4：plan-mode 段落、cordis persona 句子、standard/ptc 的
+  `skill-filesystem.customSkillDirs`、cordis 的 `excludedSkills`（旧线非严格 schema 会忽略）。
+
+### 测试
+
+- **0.1.6 链接探针不再被新解析带偏** —— `framesNext` 代际固定 cordis 4.0.2 / plugin-include 1.0.7 / plugin-loader 1.0.3（0.1.6 manifest 声明的下限），让干净安装复现该线，不再解析到导出列表已不匹配的 2026-11-04 cordis 版本。
+- keyless smoke 在 0.2.2-rc.5、0.3.0-rc.5、0.4.0-rc.2 上通过；在 0.3/0.4 探针上还能用
+  `DSH_ACP_PRESET` 强制组合 `chat`、`ptc`、`minimal`、`cordis` 四个预设。0.4.0-rc.2 上
+  quiet 切换与 MCP 挂载通过；离线守卫、包完整性与启动器契约通过。
+
 ## [0.12.2] - 2026-11-25
 
 0.1.6 线上任何调用工具的回合都会崩：桥安装的是自己 node_modules 里的

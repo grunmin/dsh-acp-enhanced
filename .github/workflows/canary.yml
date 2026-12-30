@@ -6,29 +6,19 @@ name: canary (next dsh line)
 # shows up here — red, in the open — instead of as user breakage after a
 # release.
 #
-# Current state (2026-11-24): `alpha` is 0.2.3-alpha.2 while `next` and `latest`
-# are both 0.2.2-rc.5. The 0.2.2 line was declared in 0.12.0, and its caret
-# (`^0.2.2-rc.2`) already contains plain 0.2.3: a promoted 0.2.3 release needs
-# no range change. Prereleases of 0.2.3 need `includePrerelease: true`, which is
-# exactly how the host's peer gate resolves (`dsh-app-boot`), so the bridge
-# mounts on the alpha and this job is once again a real early warning for a line
-# nothing else boots. Measured on 0.2.3-alpha.2 against the 0.12.0 tree: the
-# keyless smoke (36 checks), `acp-client-tools`, `acp-resume-test`,
-# `acp-mcp-test`, `acp-message-fallback-test`, a scratch-closure import of
-# `lib/index.js` against cordis 4.2.0-alpha.1, and `dsh plugin add` all pass.
+# Current state (2026-12-30): `alpha` is 0.4.1-alpha.1 while `next` and `latest` are both 0.4.0-rc.2. The 0.4 line was declared in 0.13.0, and its caret (`^0.4.0-rc.2`) already contains plain 0.4.1: a promoted 0.4.1 release needs no range change. Prereleases of 0.4.1 need `includePrerelease: true`, which is exactly how the host's peer gate resolves (`dsh-app-boot`), so the bridge mounts on the alpha and this job is once again a real early warning for a line nothing else boots. Measured on 0.4.0-rc.2 against the 0.13.0 tree: the keyless smoke, quiet switch and MCP mount pass; on 0.3.0-rc.5 the same keyless smoke passes.
 #
 # The 0.2.2 line broke the bridge on a row the *install-time* gate never saw
 # (`@deepseek-ai/dsh-tool-subagent-control/list-agents` lost its subpath export
 # at 0.2.2-alpha.2), and a canary boot would have been the first red. That is
 # still its own coverage: the boot matrix drives `dsh plugin add` and the smoke
-# only for the five *declared* lines, while this job runs the same paths against
+# only for the seven *declared* lines, while this job runs the same paths against
 # whatever `alpha` currently points at. `scripts/support-claim-test.mjs` keeps
 # the declared range and the CI matrix honest meanwhile.
 #
-# Node: 0.2.3-alpha.2 declares `engines.node ^24.22.3 || >=26.13.1`, which this
-# job's node 22 does not satisfy. The engine check is advisory (the bridge boots
-# and the suite above passes), so align the job's node when 0.2.3 is promoted
-# rather than before.
+# Node: the 0.4 line declares `engines.node ^24.22.3 || >=26.13.1`, which this
+# job's node 22 does not satisfy. Align the job's node to 24 once the 0.4 line
+# reaches `latest`; the engine check is advisory until then.
 #
 # Reading the result:
 #   green → the bridge still works on that line; widen the peer range when the

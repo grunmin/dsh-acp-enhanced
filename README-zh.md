@@ -116,8 +116,8 @@ ACP 线上。
 
 ## 快速开始
 
-**需要 `dsh ≥ 0.1.6-alpha.1`**（`npm install -g @deepseek-ai/dsh@0.2.2-rc.5`，或下方 peer 范围内的
-任意版本）：本桥在每条受支持线（0.1.6-alpha.1 直到 0.2.2）上只消费同一套已声明表面，不在运行期
+**需要 `dsh ≥ 0.1.6-alpha.1`**（`npm install -g @deepseek-ai/dsh@0.4.0-rc.2`，或下方 peer 范围内的
+任意版本）：本桥在每条受支持线（0.1.6-alpha.1 直到 0.4.0）上只消费同一套已声明表面，不在运行期
 探测更老的代际。
 
 本包遵循 dsh 官方插件规范（声明了 `dsh.bundle`），安装与官方组合包一致：**一条命令**
@@ -365,7 +365,7 @@ loader 要挂载的数据：
 ## 兼容性
 
 同一个桥只对应**一套已声明的 harness 表面**：**dsh ≥ 0.1.6-alpha.1**（peer 范围
-`^0.1.6-alpha.1 || ^0.1.7-alpha.1 || ^0.2.0-rc.2 || ^0.2.1-rc.2 || ^0.2.2-rc.2`）。该范围内的**五条线**每次 CI
+`^0.1.6-alpha.1 || ^0.1.7-alpha.1 || ^0.2.0-rc.2 || ^0.2.1-rc.2 || ^0.2.2-rc.2 || ^0.3.0-rc.5 || ^0.4.0-rc.2`）。该范围内的**七条线**每次 CI
 都会做真实启动验证——握手、profile settle 与真实 `session/new`——另有跨代链接检查，以及
 `scripts/support-claim-test.mjs` 这个把本节声明与 npm 自己的 semver 对齐的守卫。桥只消费 harness
 **已声明**的表面：`docs/capability-seams.md` 里的服务、`docs/event-producer-consumer.md` 里的
@@ -378,6 +378,11 @@ loader 要挂载的数据：
 不改变任何解析结果的线（见下）；0.2.2 需要**一处门控行**：`@deepseek-ai/dsh-tool-subagent-control`
 在 0.2.2-alpha.2 删掉了 `./list-agents` 子路径导出，改由包主入口注册 `list_agents`，所以早先那些线
 上承载该工具的那一行从 0.2.2 起被关掉（解析不到的行会让 preset 组装失败，连带每个 `session/new`）。
+0.3.0 与 0.4.0 **不改变导入 API**：变化都在拷贝的预设内容里——0.3 新增 `chat` 预设与
+`tool-cordis`、`tool-document`、`tool-registry-ptc` 三行（`tool-office` 与 `tool-executor-ptc`
+到此为止），0.4 新增 `progress-updates` 并去掉 `delegation`/workflow 组。上述每行都按同一种
+版本门控启用，子代理行同时携带 0.1.7–0.2.1 的键（`modelSelectionSettings`、`backgroundMode`）
+与 0.2.2+ 的键（`modelSelection`、`modelDiscovery`），各线保留自己 schema 认识的那一对。
 缺少任一者时会回退到旧形状，两条路径都不会让启动失败。
 
 唯一会静默出问题的是**宿主自己的 peer 门禁**：从 0.1.7 起，`@deepseek-ai/dsh-app-boot` 会把每个
@@ -419,9 +424,10 @@ v1，所以 0.11.x 上能用的客户端不需要改动。
 
 | 桥版本 | 支持的 dsh 线 | 变化 |
 |---|---|---|
-| **0.12.2** | `^0.1.6-alpha.1 \|\| ^0.1.7-alpha.1 \|\| ^0.2.0-rc.2 \|\| ^0.2.1-rc.2 \|\| ^0.2.2-rc.2` | 范围未变；0.1.6 线上凡是调用工具的回合恢复可用——桥改为从正在运行的 CLI 自己的树里取 `installModelSelection`，监听器的 payload 形状由宿主的循环定义 |
-| **0.12.1** | `^0.1.6-alpha.1 \|\| ^0.1.7-alpha.1 \|\| ^0.2.0-rc.2 \|\| ^0.2.1-rc.2 \|\| ^0.2.2-rc.2` | 范围未变；0.2.2 线的模型选择改走 `agent.model`（`/model` 切换与编辑器下拉现在会落到会话实际运行的路由）；`/status` 重建为遥测读数——k/M 单位、用量条与百分比、会话 token 累计、tok/s、缓存命中与工具耗时；quiet 档位按会话记住，重载的历史线程按上次的档位回放，不再退回 profile 默认值 |
-| **0.12.0** | `^0.1.6-alpha.1 \|\| ^0.1.7-alpha.1 \|\| ^0.2.0-rc.2 \|\| ^0.2.1-rc.2 \|\| ^0.2.2-rc.2` | 命名、启动并纳入矩阵 0.2.2 线（`list-agents` 行按线门控——0.2.2 删掉其子路径，曾让该线每个 `session/new` 都失败）；补上 `time-context`、`tool-schedule`、`tool-office` 三行，各自按能解析它的线条件启用；`ask_user_question` 改为按需解析（0.2.2 把 `userQuestions` 挂在本插件之后）；ACP SDK 2.9.1——preset 替换发 `notice`、未知会话回 `-32002`；新增 quiet mode（`quiet` 配置项、`/quiet full\|quiet\|summary`） |
+| **0.13.0** | `^0.1.6-alpha.1 \|\| ^0.1.7-alpha.1 \|\| ^0.2.0-rc.2 \|\| ^0.2.1-rc.2 \|\| ^0.2.2-rc.2 \|\| ^0.3.0-rc.5 \|\| ^0.4.0-rc.2` | 命名、启动并纳入矩阵 0.3.0 与 0.4.0 线；预设拷贝跟随 `dsh-web-app@0.4`（0.3 新增 `chat`、`tool-cordis`、`tool-document`、`tool-registry-ptc`，0.4 新增 `progress-updates` 并移除 delegation/workflow 组），每行按能解析它的线门控；子代理行同时携带 0.1.7–0.2.1 与 0.2.2+ 的配置键；文档与 CI 矩阵扩展到七条线 |
+| **0.12.2** | `^0.1.6-alpha.1 \|\| ^0.1.7-alpha.1 \|\| ^0.2.0-rc.2 \|\| ^0.2.1-rc.2 \|\| ^0.2.2-rc.2 \|\| ^0.3.0-rc.5 \|\| ^0.4.0-rc.2` | 范围未变；0.1.6 线上凡是调用工具的回合恢复可用——桥改为从正在运行的 CLI 自己的树里取 `installModelSelection`，监听器的 payload 形状由宿主的循环定义 |
+| **0.12.1** | `^0.1.6-alpha.1 \|\| ^0.1.7-alpha.1 \|\| ^0.2.0-rc.2 \|\| ^0.2.1-rc.2 \|\| ^0.2.2-rc.2 \|\| ^0.3.0-rc.5 \|\| ^0.4.0-rc.2` | 范围未变；0.2.2 线的模型选择改走 `agent.model`（`/model` 切换与编辑器下拉现在会落到会话实际运行的路由）；`/status` 重建为遥测读数——k/M 单位、用量条与百分比、会话 token 累计、tok/s、缓存命中与工具耗时；quiet 档位按会话记住，重载的历史线程按上次的档位回放，不再退回 profile 默认值 |
+| **0.12.0** | `^0.1.6-alpha.1 \|\| ^0.1.7-alpha.1 \|\| ^0.2.0-rc.2 \|\| ^0.2.1-rc.2 \|\| ^0.2.2-rc.2 \|\| ^0.3.0-rc.5 \|\| ^0.4.0-rc.2` | 命名、启动并纳入矩阵 0.2.2 线（`list-agents` 行按线门控——0.2.2 删掉其子路径，曾让该线每个 `session/new` 都失败）；补上 `time-context`、`tool-schedule`、`tool-office` 三行，各自按能解析它的线条件启用；`ask_user_question` 改为按需解析（0.2.2 把 `userQuestions` 挂在本插件之后）；ACP SDK 2.9.1——preset 替换发 `notice`、未知会话回 `-32002`；新增 quiet mode（`quiet` 配置项、`/quiet full\|quiet\|summary`） |
 | **0.11.2** | `^0.1.6-alpha.1 \|\| ^0.1.7-alpha.1 \|\| ^0.2.0-rc.2 \|\| ^0.2.1-rc.2` | 范围未变；内嵌文本 `resource` 块（某些客户端不请自来的编辑器光标/选区上下文）折进 prompt 而不再让整轮失败，二进制半仍拒绝——#19 的那个崩溃 |
 | **0.11.1** | `^0.1.6-alpha.1 \|\| ^0.1.7-alpha.1 \|\| ^0.2.0-rc.2 \|\| ^0.2.1-rc.2` | 范围未变；逐 token 流式成为默认（`streamDeltas: false` 可退回）；`includeAllProviders` 可从随包行直接打开；不可路由的模型选择以 invalid params 失败并点明路由 |
 | **0.11.0** | `^0.1.6-alpha.1 \|\| ^0.1.7-alpha.1 \|\| ^0.2.0-rc.2 \|\| ^0.2.1-rc.2` | 命名并真正启动 0.2.1 线；未放宽任何范围；移除 `dsh-invariants`；删去 persona 的 `{{cwd}}` 后缀（它让 0.2.1 每个回合都失败） |
@@ -465,8 +471,8 @@ v1，所以 0.11.x 上能用的客户端不需要改动。
 
 升级清单：
 
-1. `npm install -g @deepseek-ai/dsh@0.2.2-rc.5`（或上面 peer 范围内的任意版本）。
-2. `dsh plugin --profile acp-enhanced add dsh-acp-enhanced@0.12.2`。升级桥是显式动作：profile 里的依赖
+1. `npm install -g @deepseek-ai/dsh@0.4.0-rc.2`（或上面 peer 范围内的任意版本）。
+2. `dsh plugin --profile acp-enhanced add dsh-acp-enhanced@0.13.0`。升级桥是显式动作：profile 里的依赖
    是对 0.x 的 caret，所以 `dsh plugin update` **不会**自行把你带到新的 minor。
 3. 以前是从检出目录启动、或设过 `DSH_PATH`？旧启动器会自行切到 `~/.dsh-acp`，现在不会了。请在 Zed 的
    `agent_servers.env` 里设 `DSH_HOME=<那个 home>`，或在默认 home 里重建 profile。启动器若在那里
@@ -500,7 +506,7 @@ dsh 每次启动都会把它 heal 成最后启动的那个 CLI。因此：
 当前解析结果随时可查：
 
 ```sh
-node scripts/compat-check.mjs        # 仅限仓库检出：分别安装 0.1.6-alpha.2、0.1.7-rc.2、0.2.0-rc.2、0.2.1-rc.2、0.2.2-rc.5 五套，逐一导入本桥
+node scripts/compat-check.mjs        # 仅限仓库检出：分别安装 0.1.6-alpha.2、0.1.7-rc.2、0.2.0-rc.2、0.2.1-rc.2、0.2.2-rc.5、0.3.0-rc.5、0.4.0-rc.2 七套，逐一导入本桥
 node <pkg>/scripts/acp-doctor.mjs   # CLI 与闭包版本、bundle 列表，并真实启动一次（随包发布）
 ```
 
@@ -570,7 +576,7 @@ manifest-gate 那行是唯一不是堆栈的一类：boot 会继续跑、只是�
 | 轮次以 usage 结束但**面板没有回复文本**（空白） | `ACP_DEBUG=1`，看是否有 `agent/assistant-stream frame=chunk` | 0.9.0 起唯一的实时 seam 是 `agent/assistant-stream` 帧，某个 step 完全没有上线文本时由已提交的 `assistant/message` 兜底。有帧却无文本 = 客户端渲染问题；完全没有帧 = 正在走兜底路径（桥太旧就升级） |
 | 升级 dsh 后报 `Unknown agent preset: <id>` | `ls $DSH_HOME/.agent-presets` 与 profile 的 `cordis.patch.yml` | 该 preset 已不在名册里——0.1.7 起不再扫描 `$DSH_HOME/.agent-presets`。把它改成一条 `@deepseek-ai/dsh-agent-preset` 声明行（见「自建 preset」）；0.9.1 下*空*会话会先用名册默认值打开（stderr 有说明），但恢复已跑过它的线程在补上行之前仍然失败 |
 | profile 以前有的能力静默消失 | `node <pkg>/scripts/acp-doctor.mjs`——降级启动会打印 `DEGRADED <n> inactive items` 并列出条目名 | 某个 entry 导入失败不会拖垮 profile，它只是不存在。该 bundle 是为另一条线构建的：它 import 了本线已删除的导出（0.1.7 用 `SettingsForms` 替换了 `dsh-settings` 里的 `SettingsProvider`）。给这条 dsh 线升级该 bundle，或直接移除它 |
-| 升级 dsh 后出现 `dsh: skipping profile bundle "<名称>": … peerDependencies {…}`——整个 bundle 没了 | 那行 stderr、agent 的 stderr，或 `acp-doctor.mjs`（boot 因此挂掉时报 `LAYER manifest-gate`——也就是自跳过——仍能用则报 `DEGRADED`；两种情况都意味着那条 bundle 的能力没了） | CLI 的 peer 门禁：从 0.1.7 起 `dsh-app-boot` 会把每个 bundle 声明的 `@deepseek-ai/dsh*` peer 与运行版本核对，不匹配就丢掉它的整层 patch（安装路径更会直接以 `incompatible-version` 拒绝）。只有该 bundle 的发布者能放宽范围——升级它（`dsh plugin --profile acp-enhanced add dsh-acp-enhanced@0.12.2`），或把 CLI 固定到该 bundle 声明的线上。本桥声明了上面五条线；被跳过的是第三方 bundle 时，是*它*的范围止步于旧线，升级本桥没有用 |
+| 升级 dsh 后出现 `dsh: skipping profile bundle "<名称>": … peerDependencies {…}`——整个 bundle 没了 | 那行 stderr、agent 的 stderr，或 `acp-doctor.mjs`（boot 因此挂掉时报 `LAYER manifest-gate`——也就是自跳过——仍能用则报 `DEGRADED`；两种情况都意味着那条 bundle 的能力没了） | CLI 的 peer 门禁：从 0.1.7 起 `dsh-app-boot` 会把每个 bundle 声明的 `@deepseek-ai/dsh*` peer 与运行版本核对，不匹配就丢掉它的整层 patch（安装路径更会直接以 `incompatible-version` 拒绝）。只有该 bundle 的发布者能放宽范围——升级它（`dsh plugin --profile acp-enhanced add dsh-acp-enhanced@0.13.0`），或把 CLI 固定到该 bundle 声明的线上。本桥声明了上面七条线；被跳过的是第三方 bundle 时，是*它*的范围止步于旧线，升级本桥没有用 |
 | 会话侧边栏空白或迟迟不出现（dsh 0.1.7 上的 ≤ 0.9.0 桥） | `ls $DSH_HOME/sessions \| wc -l`，以及 agent stderr 里的 `timeout: session/list` | 修复前的列表会解码每一个已存日志（见「0.1.7 对『会话库很大』意味着什么」）；几百个会话就会超过 30s 线路超时。升级桥到 ≥ 0.9.1——现在秒级返回，其余标题以 `session_info_update` 陆续送达 |
 | 改了插件却不生效 | profile `cordis.patch.yml` 的 mtime | 改动只在**下一个**进程生效：新开 agent 线程（或重启 Zed） |
 | Stop 之后线程直接死掉：`Internal error: prompt was not queued: Cannot read properties of null (reading 'kind')`，同一线程里改配置项也报 `{"details":"Cannot read properties of null (reading 'kind')"}` | `ACP_DEBUG=1`——该线程最后一条 `turn/end` 的 `reason=null`，再次加载它也一样失败 | 桥 ≤ 0.9.1 把 `new Error(...)` 当作 harness 的取消原因，而 `AgentCancelCause` 是封闭联合（`{kind:'user'\|'parent'\|'disposed'\|'hook'}`）。harness 自己的轮次收尾因此撞上 `assertNever` 抛错，落盘 `turn/end {reason: null}`；按 `reason.kind` 折叠它的会话 projection 会直接抛错，于是该会话之后每次 projection 读取（prompt、改配置、`session/load`）都失败。该线程本身无法恢复——新开一个；升级桥即可消除根因（下游用 `reason?.kind` 只是不再抛错，坏事件仍留在日志里） |
@@ -580,7 +586,7 @@ manifest-gate 那行是唯一不是堆栈的一类：boot 会继续跑、只是�
 
 ```sh
 pnpm install                          # 安装开发依赖（仓库锁定 CLI 与测试脚本）
-node scripts/compat-check.mjs         # 支持线上的链接检查（0.1.6-alpha.2 / 0.1.7-rc.2 / 0.2.0-rc.2 / 0.2.1-rc.2 / 0.2.2-rc.5 五套临时安装）
+node scripts/compat-check.mjs         # 支持线上的链接检查（0.1.6-alpha.2 / 0.1.7-rc.2 / 0.2.0-rc.2 / 0.2.1-rc.2 / 0.2.2-rc.5 / 0.3.0-rc.5 / 0.4.0-rc.2 七套临时安装）
 node scripts/support-claim-test.mjs   # 声明范围、CI 矩阵与 helper 和 npm semver 一致（CI 阻塞步骤）
 node scripts/docs-claim-test.mjs      # README 引用的范围、changelog 的版本列表、两种语言的标题数一致（CI 阻塞步骤）
 node scripts/preset-gate-test.mjs     # 逐条 dsh 线求值 cordis.patch.yml 的 `!!js` 门：子路径行从 0.2.2 起关闭（CI 阻塞步骤）
@@ -613,7 +619,7 @@ node scripts/acp-doctor.mjs           # 真实启动一次 profile，指出失�
 scripts/init-acp-home.sh              # 可选：引导**独立** home（启动器不会自行切过去）
 ```
 
-harness 包的 devDependency 用该线的 prerelease range（当前 `^0.2.2-rc.5`，会解析到
+harness 包的 devDependency 用该线的 prerelease range（当前 `^0.4.0-rc.2`，会解析到
 锁定的 `@deepseek-ai/dsh` CLI 自己声明的精确闭包），让仓库依赖树与全新 CLI 安装解析出
 同一个连贯家族——在此用精确 patch
 锁定、与 CLI 的 range 闭包混存会得到分裂闭包（同名包两个版本），profile 启动时报

@@ -59,10 +59,15 @@ const GENERATIONS = {
   framesNext: {
     label: '0.1.3-alpha.2+ (assistant-stream frames API, alpha line)',
     roster: '@deepseek-ai/dsh-agent-presets',
+    // The 0.1.6 manifest declares these three as carets. Resolving them today
+    // picks cordis 4.3 / plugin-include 1.3, whose export list no longer matches
+    // what 0.1.6 imports (the 2026-11-04 cordis release changed preset-include
+    // loading). Pin the floors the 0.1.6 line shipped against so this probe
+    // tests the bridge against that line's own closure.
     deps: {
-      '@deepseek-ai/cordis': '^4.0.2',
-      '@deepseek-ai/cordis-plugin-include': '^1.0.7',
-      '@deepseek-ai/cordis-plugin-loader': '^1.0.3',
+      '@deepseek-ai/cordis': '4.0.2',
+      '@deepseek-ai/cordis-plugin-include': '1.0.7',
+      '@deepseek-ai/cordis-plugin-loader': '1.0.3',
       '@deepseek-ai/dsh': '0.1.6-alpha.2',
       '@deepseek-ai/dsh-agent': '^0.1.6-alpha.2',
       '@deepseek-ai/dsh-agent-instructions': '^0.1.6-alpha.2',
@@ -195,6 +200,60 @@ const GENERATIONS = {
       '@deepseek-ai/dsh-skill': '0.2.2-rc.5',
       '@deepseek-ai/dsh-tools': '0.2.2-rc.5',
       '@deepseek-ai/dsh-user-approval': '0.2.2-rc.5',
+    },
+  },
+  // 0.3.0 keeps the same imported surface and roster. What changes for the
+  // bridge is the *preset* content the patch rows copy: chat arrives, tool-cordis
+  // and tool-document join standard/ptc, tool-executor-ptc becomes
+  // tool-registry-ptc, and cordis excludes two built-in skills. Every row that
+  // names a package a line does not ship is version-gated in cordis.patch.yml.
+  framesRegistry030: {
+    label: '0.3.0+ (agent-preset registry API, 0.3 line)',
+    roster: '@deepseek-ai/dsh-agent-preset-registry',
+    deps: {
+      '@deepseek-ai/cordis': '~4.2.1',
+      '@deepseek-ai/cordis-plugin-include': '~1.2.1',
+      '@deepseek-ai/cordis-plugin-loader': '~1.2.1',
+      '@deepseek-ai/dsh': '0.3.0-rc.5',
+      '@deepseek-ai/dsh-agent': '0.3.0-rc.5',
+      '@deepseek-ai/dsh-agent-instructions': '0.3.0-rc.5',
+      '@deepseek-ai/dsh-agent-preset': '0.3.0-rc.5',
+      '@deepseek-ai/dsh-agent-preset-registry': '0.3.0-rc.5',
+      '@deepseek-ai/dsh-llm': '0.3.0-rc.5',
+      '@deepseek-ai/dsh-mcp-client': '0.3.0-rc.5',
+      '@deepseek-ai/dsh-permission-presets': '0.3.0-rc.5',
+      '@deepseek-ai/dsh-session': '0.3.0-rc.5',
+      '@deepseek-ai/dsh-session-query': '0.3.0-rc.5',
+      '@deepseek-ai/dsh-skill': '0.3.0-rc.5',
+      '@deepseek-ai/dsh-tools': '0.3.0-rc.5',
+      '@deepseek-ai/dsh-user-approval': '0.3.0-rc.5',
+    },
+  },
+  // 0.4.0 changes the copied presets again: progress-updates joins standard,
+  // ptc and cordis; the delegation group (workflow-ptc/tool-workflow) leaves
+  // them; tool-subagent drops backgroundMode in favour of modelSelection +
+  // modelDiscovery; plugin-market appears in the copied rows. The link probe
+  // still imports the same bridge entry.
+  framesRegistry040: {
+    label: '0.4.0+ (agent-preset registry API, 0.4 line)',
+    roster: '@deepseek-ai/dsh-agent-preset-registry',
+    deps: {
+      '@deepseek-ai/cordis': '~4.3.0',
+      '@deepseek-ai/cordis-plugin-include': '~1.3.0',
+      '@deepseek-ai/cordis-plugin-loader': '~1.3.0',
+      '@deepseek-ai/dsh': '0.4.0-rc.2',
+      '@deepseek-ai/dsh-agent': '0.4.0-rc.2',
+      '@deepseek-ai/dsh-agent-instructions': '0.4.0-rc.2',
+      '@deepseek-ai/dsh-agent-preset': '0.4.0-rc.2',
+      '@deepseek-ai/dsh-agent-preset-registry': '0.4.0-rc.2',
+      '@deepseek-ai/dsh-llm': '0.4.0-rc.2',
+      '@deepseek-ai/dsh-mcp-client': '0.4.0-rc.2',
+      '@deepseek-ai/dsh-permission-presets': '0.4.0-rc.2',
+      '@deepseek-ai/dsh-session': '0.4.0-rc.2',
+      '@deepseek-ai/dsh-session-query': '0.4.0-rc.2',
+      '@deepseek-ai/dsh-skill': '0.4.0-rc.2',
+      '@deepseek-ai/dsh-tools': '0.4.0-rc.2',
+      '@deepseek-ai/dsh-user-approval': '0.4.0-rc.2',
     },
   },
 }
