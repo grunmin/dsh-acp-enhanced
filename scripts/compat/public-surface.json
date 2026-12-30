@@ -68,8 +68,8 @@
       "members": ["register"]
     },
     "subagents": {
-      "declaredIn": "docs/capability-seams.md: ctx.subagents (owner packages/subagent/subagent)",
-      "members": ["drainContinuableDescendants"]
+      "declaredIn": "docs/capability-seams.md: ctx.subagents (owner packages/subagent/subagent); waitForTreeWork(root: Agent): Promise<boolean> is declared in @deepseek-ai/dsh-subagent lib/types/index.d.ts and lib/types/manager.d.ts ('Join progressing subagent tree work for its root … @returns whether work was joined; hosts recheck root idle after true')",
+      "members": ["drainContinuableDescendants", "waitForTreeWork"]
     },
     "userQuestions": {
       "declaredIn": "docs/capability-seams.md: ctx.userQuestions (owner packages/interaction/user-questions); answer via the declared user-questions/request waterfall",

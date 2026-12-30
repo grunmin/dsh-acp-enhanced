@@ -713,7 +713,10 @@ PersistenceCoordinator.
 
 Audio attachments are not supported (audio capability is not advertised), text streams
 token-by-token by default (`streamDeltas: false` restores block buffering, see
-Features), one in-flight prompt per session. MCP supports stdio and streamable HTTP
+Features), one in-flight prompt per session. A prompt stays open until the root agent's
+subagent tree is idle too (`waitForSubagents: false` or `DSH_ACP_WAIT_SUBAGENTS=false` returns
+as soon as the root's own turn ends); while it is open the editor cannot send another prompt,
+and stop ends the wait. MCP supports stdio and streamable HTTP
 (legacy SSE / `acp` transports are not advertised).
 `session/fork` / `session/resume` are not implemented (capabilities
 undeclared, compliant clients will not call them). `session/delete` is not advertised

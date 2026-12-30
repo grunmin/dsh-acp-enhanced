@@ -629,7 +629,9 @@ undefined (reading 'length')`（PersistenceCoordinator）崩掉。`pnpm-workspac
 ## 已知限制
 
 不支持音频附件（不声明 audio 能力）、文本默认逐 token 流式（`streamDeltas: false`
-可回到块粒度缓冲，见「特性」）、每会话同时一个 in-flight prompt。MCP 支持 stdio
+可回到块粒度缓冲，见「特性」）、每会话同时一个 in-flight prompt。prompt 会一直保持打开，直到
+根 agent 的整棵子 agent 树也空闲（`waitForSubagents: false` 或 `DSH_ACP_WAIT_SUBAGENTS=false`
+则在根自己的回合结束时立即返回）；打开期间编辑器不能再发新 prompt，点停止即结束等待。MCP 支持 stdio
 与 streamable HTTP（不声明 legacy SSE / `acp` 传输）。
 `session/fork` / `session/resume` 未实现（不声明能力，合规客户端
 不会调用）。`session/delete` 同样不广播：harness 未声明公开的持久化删除接口，因此本桥
