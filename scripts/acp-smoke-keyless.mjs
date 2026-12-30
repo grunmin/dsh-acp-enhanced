@@ -197,12 +197,65 @@ async function main() {
         && Array.isArray(reloaded.modes?.availableModes) && reloaded.modes.availableModes.length >= 3,
       JSON.stringify(Object.keys(reloaded ?? {})))
 
+    // Change one durable permission knob before the fork so the child's
+    // inherited prefix is observable on the wire without a model turn.
+    const forkMode = reloaded.modes?.availableModes?.find((mode) => mode.id !== reloaded.modes.currentModeId)
+    await rpc('session/set_mode', { sessionId: multi.sessionId, modeId: forkMode?.id })
+
     // ── session/resume and conditional session/delete ────────────────────────
     // resume attaches a stored session without replaying its history (that
     // stays session/load's job), and delete is advertised only when the
     // mounted persistence backend reports the capability (0.4 JSONL).
     await rpc('session/prompt', { sessionId: multi.sessionId, prompt: [{ type: 'text', text: '/status' }] })
     await rpc('session/close', { sessionId: multi.sessionId })
+
+    // ── session/fork (unstable ACP) ──────────────────────────────────────────
+    // Advertised on hosts with the 0.3+ sessionData layer; the child inherits
+    // the source's stored history and keeps its own live record.
+    let forked
+    if (init.agentCapabilities?.sessionCapabilities?.fork !== undefined) {
+      const badCursor = await rpcMessage('session/fork', {
+        sessionId: multi.sessionId,
+        cursorId: 'unannounced-cursor',
+        cwd: process.cwd(),
+        additionalDirectories: [extraRoot],
+        mcpServers: [],
+      })
+      check('session/fork rejects an unannounced cursor as invalid params',
+        badCursor?.error?.code === -32602, JSON.stringify(badCursor?.error).slice(0, 160))
+      forked = await rpc('session/fork', {
+        sessionId: multi.sessionId,
+        cwd: process.cwd(),
+        additionalDirectories: [extraRoot],
+        mcpServers: [],
+      })
+      check('session/fork returns a new session with configOptions and modes',
+        typeof forked?.sessionId === 'string' && forked.sessionId !== multi.sessionId
+          && (forked.configOptions ?? []).some((option) => option.id === 'model')
+          && Array.isArray(forked.modes?.availableModes) && forked.modes.availableModes.length >= 3,
+        JSON.stringify(Object.keys(forked ?? {})))
+      check('the forked session inherits the source permission mode',
+        forked.modes?.currentModeId === forkMode?.id,
+        `forked=${JSON.stringify(forked.modes?.currentModeId)} expected=${JSON.stringify(forkMode?.id)}`)
+      const forkedPrompt = await rpc('session/prompt', {
+        sessionId: forked.sessionId,
+        prompt: [{ type: 'text', text: '/status' }],
+      })
+      check('the forked session accepts a prompt', forkedPrompt?.stopReason === 'end_turn',
+        JSON.stringify(forkedPrompt))
+      const listedFork = await rpc('session/list', { cwd: process.cwd() })
+      check('session/list reports the forked session',
+        (listedFork.sessions ?? []).some((s) => s.sessionId === forked.sessionId))
+    } else {
+      const unsupportedFork = await rpcMessage('session/fork', {
+        sessionId: multi.sessionId,
+        cwd: process.cwd(),
+        additionalDirectories: [],
+        mcpServers: [],
+      })
+      check('undeclared session/fork answers method not found',
+        unsupportedFork?.error?.code === -32601, JSON.stringify(unsupportedFork?.error).slice(0, 160))
+    }
     const replayMark = notifications.length
     const resumed = await rpc('session/resume', {
       sessionId: multi.sessionId,
@@ -215,10 +268,27 @@ async function main() {
         && resumed.configOptions.some((option) => option.id === 'model')
         && Array.isArray(resumed.modes?.availableModes) && resumed.modes.availableModes.length >= 3,
       JSON.stringify(Object.keys(resumed)))
+    check('session/resume keeps the persisted permission mode',
+      resumed.modes?.currentModeId === forkMode?.id,
+      `resumed=${JSON.stringify(resumed.modes?.currentModeId)} expected=${JSON.stringify(forkMode?.id)}`)
     await new Promise((resolve) => setTimeout(resolve, 150))
     check('session/resume does not replay the stored history',
       !notifications.slice(replayMark).some((n) => n.sessionId === multi.sessionId
         && n.update?.sessionUpdate === 'agent_message_chunk'))
+
+    let liveFork
+    if (init.agentCapabilities?.sessionCapabilities?.fork !== undefined) {
+      liveFork = await rpc('session/fork', {
+        sessionId: multi.sessionId,
+        cwd: process.cwd(),
+        additionalDirectories: [extraRoot],
+        mcpServers: [],
+      })
+      check('session/fork accepts a live source session',
+        typeof liveFork?.sessionId === 'string'
+          && liveFork.sessionId !== multi.sessionId && liveFork.sessionId !== forked?.sessionId,
+        JSON.stringify({ liveFork: liveFork?.sessionId, coldFork: forked?.sessionId }))
+    }
     if (init.agentCapabilities?.sessionCapabilities?.delete !== undefined) {
       const deleted = await rpc('session/delete', { sessionId: multi.sessionId })
       check('session/delete accepts a live session and returns an empty object',
@@ -239,6 +309,16 @@ async function main() {
       check('session/delete is idempotent for an absent session',
         again !== null && typeof again === 'object' && Object.keys(again).length === 0,
         JSON.stringify(again))
+      for (const child of [forked, liveFork]) {
+        if (child === undefined) continue
+        const deletedChild = await rpc('session/delete', { sessionId: child.sessionId })
+        check('session/delete removes a live forked session',
+          deletedChild !== null && typeof deletedChild === 'object' && Object.keys(deletedChild).length === 0,
+          JSON.stringify(deletedChild))
+        const afterChildDelete = await rpc('session/list', { cwd: process.cwd() })
+        check('session/list omits the deleted forked session',
+          !(afterChildDelete.sessions ?? []).some((s) => s.sessionId === child.sessionId))
+      }
     } else {
       const unsupported = await rpcMessage('session/delete', { sessionId: multi.sessionId })
       check('undeclared session/delete answers method not found',

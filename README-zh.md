@@ -80,15 +80,19 @@ ACP 线上。
 
 ### 会话
 
-- **恢复与归档**：`session/resume` 重新挂载已持久化的线程且不回放历史；`session/load`
-  恢复同一线程并完整回放；`session/list` 列出线程归档（带标题、按更新时间排序）；
-  `session/close` 释放内存中的会话记录，之后的 load 或 resume 会从持久化日志恢复；
-  标题实时推送。`session/delete` 仅在挂载的持久化后端报告 `capabilities().delete`
-  时广播（dsh 0.4 JSONL；SQLite 后端报告 false，dsh 0.3 及更早没有删除 API），调用会
-  移除内存记录与持久化日志；其余情况下该能力不声明，调用返回 method-not-found
+- **恢复、fork 与归档**：`session/resume` 重新挂载已持久化的线程且不回放历史；
+  `session/load` 恢复同一线程并完整回放；`session/fork` 在 dsh 0.3+ 上从源会话的已
+  持久化历史创建子线程（该 ACP 方法属于 unstable；只有宿主暴露 `sessionData` 层时
+  才广播能力）。fork 继承源预设与已存储前缀；本桥不广播 ACP 会话游标，因此总是
+  fork 整个会话，非空 `cursorId` 按 invalid params 拒绝。`session/list` 列出线程归档
+  （带标题、按更新时间排序）；`session/close` 释放内存中的会话记录，之后的 load 或
+  resume 会从持久化日志恢复；标题实时推送。`session/delete` 仅在挂载的持久化后端
+  报告 `capabilities().delete` 时广播（dsh 0.4 JSONL；SQLite 后端报告 false，dsh 0.3
+  及更早没有删除 API），调用会移除内存记录与持久化日志；其余情况下该能力不声明，
+  调用返回 method-not-found
 - **多根工作区**：`sessionCapabilities.additionalDirectories` 已声明，Zed 不再提示
   "This agent doesn't currently support multi-root workspaces"，而是把所有工作区根
-  通过 `session/new` / `session/load` / `session/resume` 传入。所有根都会写进系统提示词并在
+  通过 `session/new` / `session/load` / `session/resume` / `session/fork` 传入。所有根都会写进系统提示词并在
   `session/list` 上回报；沙箱仍以主 `cwd` 为唯一可写根（见已知限制）
 
 ### 命令
@@ -419,13 +423,14 @@ v1，所以 0.11.x 上能用的客户端不需要改动。
 - **elicitation 走稳定请求。** 问答表单（`ask_user_question`）走 `elicitation/create`，不再发送
   带 `unstable_` 前缀的那个变体。
 
-`session/new|load|resume` 上的 `configOptions` 仍从 SDK 的 `/unstable` 入口导入：上游尚未把
+`session/new|load|resume|fork` 上的 `configOptions` 仍从 SDK 的 `/unstable` 入口导入：上游尚未把
 这些字段提升到稳定 v1 面。
 
 ### 支持策略
 
 | 桥版本 | 支持的 dsh 线 | 变化 |
 |---|---|---|
+| **0.15.0** | `^0.1.6-alpha.1 \|\| ^0.1.7-alpha.1 \|\| ^0.2.0-rc.2 \|\| ^0.2.1-rc.2 \|\| ^0.2.2-rc.2 \|\| ^0.3.0-rc.5 \|\| ^0.4.0-rc.2` | 范围未变；ACP unstable `session/fork` 在拥有 0.3+ `sessionData` 层的宿主（0.3 与 0.4）上广播，可从冷或活源会话 fork 出桥自有的活子会话，继承已存储前缀与预设，拒绝未声明游标，并在 0.2.2 及更早上返回 method-not-found；fork 子会话与冒烟覆盖扩展到冷/热 fork 及删除 |
 | **0.14.0** | `^0.1.6-alpha.1 \|\| ^0.1.7-alpha.1 \|\| ^0.2.0-rc.2 \|\| ^0.2.1-rc.2 \|\| ^0.2.2-rc.2 \|\| ^0.3.0-rc.5 \|\| ^0.4.0-rc.2` | 范围未变；ACP `session/resume` 重新挂载已持久化会话且不回放历史（与 `session/load` 共用挂载路径）；`session/delete` 仅在挂载的持久化后端报告 `capabilities().delete` 时广播（0.4 JSONL；SQLite 与 0.3 及更早不提供），会移除活跃或已持久化的会话，其余情况下保持 method-not-found；冒烟覆盖扩展 |
 | **0.13.0** | `^0.1.6-alpha.1 \|\| ^0.1.7-alpha.1 \|\| ^0.2.0-rc.2 \|\| ^0.2.1-rc.2 \|\| ^0.2.2-rc.2 \|\| ^0.3.0-rc.5 \|\| ^0.4.0-rc.2` | 命名、启动并纳入矩阵 0.3.0 与 0.4.0 线；预设拷贝跟随 `dsh-web-app@0.4`（0.3 新增 `chat`、`tool-cordis`、`tool-document`、`tool-registry-ptc`，0.4 新增 `progress-updates` 并移除 delegation/workflow 组），每行按能解析它的线门控；子代理行同时携带 0.1.7–0.2.1 与 0.2.2+ 的配置键；文档与 CI 矩阵扩展到七条线 |
 | **0.12.2** | `^0.1.6-alpha.1 \|\| ^0.1.7-alpha.1 \|\| ^0.2.0-rc.2 \|\| ^0.2.1-rc.2 \|\| ^0.2.2-rc.2 \|\| ^0.3.0-rc.5 \|\| ^0.4.0-rc.2` | 范围未变；0.1.6 线上凡是调用工具的回合恢复可用——桥改为从正在运行的 CLI 自己的树里取 `installModelSelection`，监听器的 payload 形状由宿主的循环定义 |
@@ -642,10 +647,13 @@ undefined (reading 'length')`（PersistenceCoordinator）崩掉。`pnpm-workspac
 根 agent 的整棵子 agent 树也空闲（`waitForSubagents: false` 或 `DSH_ACP_WAIT_SUBAGENTS=false`
 则在根自己的回合结束时立即返回）；打开期间编辑器不能再发新 prompt，点停止即结束等待。MCP 支持 stdio
 与 streamable HTTP（不声明 legacy SSE / `acp` 传输）。
-`session/fork` 未实现（不声明能力，合规客户端不会调用）。`session/resume` 挂载已持久化
-会话且不回放历史；客户端需要回放历史时用 `session/load`。`session/delete` 仅在挂载的
-持久化后端报告 `capabilities().delete` 时广播（dsh 0.4 JSONL；SQLite 后端报告 false，
-dsh 0.3 及更早没有删除 API），在那些后端上本桥不会删除已持久化的会话（见「兼容性」）。
+`session/fork` 是 ACP 的 **unstable** 方法，仅在 dsh 暴露 0.3+ `sessionData` 层的地方
+广播（0.2.2 及更早没有）。本桥不广播 ACP 会话游标，因此每次都 fork 整个已存储会话
+（未闭合尾部由 dsh 补上合成 fork 收尾事件），非空 `cursorId` 按 invalid params 拒绝。
+`session/resume` 挂载已持久化会话且不回放历史；客户端需要回放历史时用 `session/load`。
+`session/delete` 仅在挂载的持久化后端报告 `capabilities().delete` 时广播（dsh 0.4
+JSONL；SQLite 后端报告 false，dsh 0.3 及更早没有删除 API），在那些后端上本桥不会删除
+已持久化的会话（见「兼容性」）。
 
 多根工作区已声明、模型可见所有根，但 dsh 沙箱策略每会话只解析**一个可写根**（主
 `cwd`，即 `session.header.cwd`），本地沙箱也只为该根开放写权限。读操作在所有根均可

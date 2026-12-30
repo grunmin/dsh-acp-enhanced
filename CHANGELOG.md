@@ -8,6 +8,21 @@ today; per-release notes live here instead. The long-form engineering records �
 measured, what was rejected, what is left to verify — are in [`docs/plans/`](docs/plans/),
 linked from each entry. A Chinese mirror is kept at [CHANGELOG-zh.md](CHANGELOG-zh.md).
 
+## [0.15.0] - 2026-12-30
+
+ACP's unstable `session/fork` method is now exposed where the harness has the 0.3+ SessionData layer. The bridge observes the source without resuming it, forks the stored prefix at the whole-session cut, composes the source preset, and owns the resulting child Agent handle so `session/close` and `session/delete` can release it. Long-form record:
+[`docs/plans/2026-12-30-session-fork.md`](docs/plans/2026-12-30-session-fork.md).
+
+### Added
+
+- **`session/fork`** — advertised as `sessionCapabilities.fork` only when the host exposes `sessionData`, `sessionQuery.observeSession` and `agents.createFromData` (dsh 0.3 and 0.4; absent on 0.2.2 and older). The handler validates `cwd`, `additionalDirectories` and `mcpServers`, rejects every non-null `cursorId` as invalid params because this bridge announces no ACP session cursors, observes cold or live sources through `sessionQuery`, resolves the whole-session cut at the last stored event, calls `ReadonlySessionData.fork` with `cwd` and the inherited preset, creates the child through `agents.createFromData` (passing `mode: 'create'`, which 0.3 requires and 0.4 ignores), and returns `sessionId`, `modes` and `configOptions`. A missing source maps to `-32002`; a source with no stored events or an unresolvable preset maps to invalid params.
+- **Public-surface allow-list** — declared `agents.createFromData`, the `sessionData` service and `sessionQuery.observeSession` with their upstream citations.
+
+### Tests
+
+- **`scripts/acp-smoke-keyless.mjs`** now checks the `fork` capability gate, rejects an unannounced cursor with `-32602`, forks both a closed (cold) source and a live source into bridge-owned children that inherit the source permission mode, prompts the forked child, lists it, and deletes live forked children where `session/delete` is advertised. On 0.2.1 it asserts `session/fork` answers method-not-found.
+- The added resume permission-mode assertion also pins that a durable mode switch survives `session/resume` and is inherited by `session/fork`.
+
 ## [0.14.0] - 2026-12-30
 
 ACP's stable session-lifecycle methods are now exposed where the mounted harness supports them. `session/resume` reattaches a stored session without replaying its history, and `session/delete` is advertised only when the persistence backend reports `capabilities().delete`. Long-form record:

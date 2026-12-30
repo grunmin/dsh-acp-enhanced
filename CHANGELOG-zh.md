@@ -7,6 +7,21 @@
 完整工程记录（测了什么、否决了什么、还剩什么要验）在 [`docs/plans/`](docs/plans/) 下，每条都链过去。
 英文原件见 [CHANGELOG.md](CHANGELOG.md)。
 
+## [0.15.0] - 2026-12-30
+
+ACP 的 unstable `session/fork` 方法现在在具备 0.3+ SessionData 层的 harness 上暴露。桥在不恢复源会话的情况下观察它，按整会话切点 fork 已存储前缀，组合源预设，并持有生成的子 Agent handle，好让 `session/close` 与 `session/delete` 能释放它。完整工程记录见
+[`docs/plans/2026-12-30-session-fork.md`](docs/plans/2026-12-30-session-fork.md)。
+
+### 新增
+
+- **`session/fork`** —— 仅在宿主暴露 `sessionData`、`sessionQuery.observeSession` 与 `agents.createFromData` 时声明 `sessionCapabilities.fork`（dsh 0.3 与 0.4；0.2.2 及更早没有）。处理器校验 `cwd`、`additionalDirectories` 与 `mcpServers`；本桥不广播 ACP 会话游标，因此任何非空 `cursorId` 都按 invalid params 拒绝；通过 `sessionQuery` 观察冷或活源会话，把整会话切点定在最后一个已存储事件，以 `cwd` 与继承预设调用 `ReadonlySessionData.fork`，再通过 `agents.createFromData` 创建子会话（传 `mode: 'create'`，0.3 要求该字段、0.4 忽略它），返回 `sessionId`、`modes` 与 `configOptions`。源会话不存在映射为 `-32002`；源会话没有已存储事件或预设不可解析映射为 invalid params。
+- **公共表面白名单** —— 登记 `agents.createFromData`、`sessionData` 服务与 `sessionQuery.observeSession` 及其上游出处。
+
+### 测试
+
+- **`scripts/acp-smoke-keyless.mjs`** 现在校验 `fork` 能力门控，断言未声明的游标返回 `-32602`，分别从已关闭（冷）源与活源 fork 出桥自有的子会话并继承源权限模式，对 fork 子会话发送 prompt、在 `session/list` 中看到它，并在广播 `session/delete` 的分支里删除活跃的 fork 子会话。在 0.2.1 上断言 `session/fork` 返回 method-not-found。
+- 新增的 resume 权限模式断言同时钉住：持久化的模式切换在 `session/resume` 后保留，并由 `session/fork` 继承。
+
 ## [0.14.0] - 2026-12-30
 
 ACP 的稳定会话生命周期方法现在按挂载的 harness 能力暴露。`session/resume` 重新挂载已持久化会话且不回放历史；`session/delete` 仅在持久化后端报告 `capabilities().delete` 时广播。完整工程记录见
